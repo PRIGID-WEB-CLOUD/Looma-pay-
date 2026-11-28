@@ -1,0 +1,11 @@
+{
+  "name": "@looma-pay/admin-console",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Looma Pay Separate Administration & Compliance Console Project — Double-Entry Ledger Inspector, Trial Balance Verification, KYC/KYB Review, Risk Engine, Reconciliation, and Immutable Audit Trail",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 3003",
+    "build": "vite build"
+  }
+}

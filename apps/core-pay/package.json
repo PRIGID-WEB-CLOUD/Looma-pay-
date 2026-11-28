@@ -1,0 +1,11 @@
+{
+  "name": "@looma-pay/core-pay",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Looma Pay Core Application — Unified Personal Pay & Business Pay with Looma Auth OIDC Role-Based Feature Differentiation",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 3001",
+    "build": "vite build"
+  }
+}

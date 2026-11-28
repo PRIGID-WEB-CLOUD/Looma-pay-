@@ -1,0 +1,11 @@
+{
+  "name": "@looma-pay/developer-portal",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Looma Pay Separate Developer Portal Project — OAuth/API App Registration, Scoped Sandbox API Keys, Signed Webhooks, Outbox Events, OpenAPI Docs, and Telemetry Usage",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 3002",
+    "build": "vite build"
+  }
+}
