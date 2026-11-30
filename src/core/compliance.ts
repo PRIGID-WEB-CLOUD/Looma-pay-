@@ -204,7 +204,7 @@ export type PermissionAction =
   | 'admin:manage_risk_cases'
   | 'admin:edit_posted_balance'; // Strictly forbidden for all roles (Rule #9)
 
-const BUSINESS_ROLE_PERMISSIONS: Record<BusinessRole, PermissionAction[]> = {
+export const BUSINESS_ROLE_PERMISSIONS: Record<BusinessRole, PermissionAction[]> = {
   OWNER: [
     'business:read',
     'business:initiate_payout',
@@ -224,13 +224,28 @@ const BUSINESS_ROLE_PERMISSIONS: Record<BusinessRole, PermissionAction[]> = {
   VIEWER: ['business:read'],
 };
 
-const ADMIN_ROLE_PERMISSIONS: Record<AdminRole, PermissionAction[]> = {
+export const ADMIN_ROLE_PERMISSIONS: Record<AdminRole, PermissionAction[]> = {
   NONE: [],
   ADMIN_OPS: ['admin:view_ledger'],
   ADMIN_FINANCE: ['admin:view_ledger', 'admin:reconcile_settlement'],
   ADMIN_COMPLIANCE: ['admin:view_ledger', 'admin:review_kyc', 'admin:manage_risk_cases'],
   SUPER_AUDITOR: ['admin:view_ledger', 'admin:reconcile_settlement', 'admin:review_kyc', 'admin:manage_risk_cases'],
 };
+
+export function hydrateAccessPolicies(
+  rows: { roleCode: string; domain: string; permissions: PermissionAction[] }[]
+): void {
+  for (const row of rows) {
+    const cleanPerms = (Array.isArray(row.permissions) ? row.permissions : []).filter(
+      (p) => p !== 'admin:edit_posted_balance'
+    );
+    if (row.domain === 'BUSINESS' && row.roleCode in BUSINESS_ROLE_PERMISSIONS) {
+      BUSINESS_ROLE_PERMISSIONS[row.roleCode as BusinessRole] = cleanPerms;
+    } else if (row.domain === 'ADMIN' && row.roleCode in ADMIN_ROLE_PERMISSIONS) {
+      ADMIN_ROLE_PERMISSIONS[row.roleCode as AdminRole] = cleanPerms;
+    }
+  }
+}
 
 export function hasBusinessPermission(role: BusinessRole, action: PermissionAction): boolean {
   if (action === 'admin:edit_posted_balance') return false;

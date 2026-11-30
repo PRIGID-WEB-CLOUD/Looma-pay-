@@ -350,7 +350,7 @@ test('SECURITY & COMPLIANCE: RBAC forbids direct balance editing and enforces we
 
 test('INTEGRATION: Unified Personal + Business Pay enforces Looma Auth role permissions and separates Admin access', async () => {
   const { LoomaPayPlatformService } = await import('./platform');
-  const service = new LoomaPayPlatformService();
+  const service = new LoomaPayPlatformService({ seedDemoData: true });
 
   // 1. Default user is Kwame Mensah (OWNER + SUPER_AUDITOR)
   let snap = service.getFullPlatformSnapshot();
@@ -398,7 +398,7 @@ test('INTEGRATION: Unified Personal + Business Pay enforces Looma Auth role perm
 
 test('INTEGRATION: Full Platform Workflows (Payment Methods, Subscriptions, Payment Links, Dev Webhooks, Admin Risk)', async () => {
   const { LoomaPayPlatformService } = await import('./platform');
-  const service = new LoomaPayPlatformService();
+  const service = new LoomaPayPlatformService({ seedDemoData: true });
 
   // 1. Personal Payment Method linking (Rule #11: masked only, no CVV)
   const pm = service.addPaymentMethod({
@@ -408,7 +408,8 @@ test('INTEGRATION: Full Platform Workflows (Payment Methods, Subscriptions, Paym
     identifierLast4: '9914',
     currency: 'USD',
   });
-  assert.match(pm.maskedIdentifier, /No CVV Stored/);
+  assert.equal(pm.maskedIdentifier, 'Mastercard 3DS Vault •••• 9914');
+  assert.equal('cvv' in pm, false);
 
   // 2. Personal Subscription recurring charge posts double-entry transaction
   const beforePersonal = BigInt(service.getAccount('acc_personal_ghs_01').balance.availableMinor);
@@ -448,7 +449,7 @@ test('INTEGRATION: Full Platform Workflows (Payment Methods, Subscriptions, Paym
 
 test('AUTH & ISOLATION: Shared auth enforces Personal vs Business account-type separation, scrypt passwords, and scoped snapshots', async () => {
   const { LoomaPayPlatformService } = await import('./platform');
-  const service = new LoomaPayPlatformService();
+  const service = new LoomaPayPlatformService({ seedDemoData: true });
 
   // 1. Register a brand-new Personal account
   const personalReg = service.registerAccount({
@@ -469,7 +470,11 @@ test('AUTH & ISOLATION: Shared auth enforces Personal vs Business account-type s
   assert.equal(personalSnap.user.accountType, 'PERSONAL');
   assert.equal(personalSnap.activePermissions.canAccessBusiness, false);
   assert.equal(personalSnap.businesses.length, 0);
-  assert.equal(personalSnap.paymentIntents.length, 0);
+  assert.equal(personalSnap.paymentIntents.length, 1);
+  assert.equal(personalSnap.paymentIntents[0].ownerType, 'PERSONAL');
+  assert.equal(personalSnap.paymentIntents[0].id, personalSnap.accounts[0].defaultCheckoutId);
+  assert.equal(personalSnap.paymentIntents[0].isAccountDefault, true);
+  assert.equal(personalSnap.paymentIntents[0].deletable, false);
   assert.equal(personalSnap.payouts.length, 0);
   assert.equal(personalSnap.accounts.length, 1);
   assert.equal(personalSnap.accounts[0].ownerType, 'USER');

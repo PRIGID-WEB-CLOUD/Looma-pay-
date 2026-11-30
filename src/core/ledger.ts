@@ -487,4 +487,137 @@ export class DoubleEntryLedgerEngine {
       errors,
     };
   }
+
+  public exportState(): SerializedLedgerState {
+    return {
+      accounts: Array.from(this.accounts.values()).map((a) => ({ ...a })),
+      entries: Array.from(this.entries.values()).map((entry) => ({
+        id: entry.id,
+        entryNumber: entry.entryNumber,
+        transactionId: entry.transactionId,
+        accountingPeriodCode: entry.accountingPeriodCode,
+        currency: entry.currency,
+        totalDebitMinor: entry.totalDebitMinor.toString(),
+        totalCreditMinor: entry.totalCreditMinor.toString(),
+        description: entry.description,
+        isReversal: entry.isReversal,
+        reversesEntryId: entry.reversesEntryId,
+        immutableHash: entry.immutableHash,
+        postedAt: entry.postedAt,
+        lines: entry.lines.map((line) => ({
+          id: line.id,
+          journalEntryId: line.journalEntryId,
+          ledgerAccountId: line.ledgerAccountId,
+          direction: line.direction,
+          amountMinor: line.amountMinor.toString(),
+          currency: line.currency,
+          lineMemo: line.lineMemo,
+          createdAt: line.createdAt,
+        })),
+      })),
+      transactionToEntryId: Array.from(this.transactionToEntryId.entries()),
+      reversedEntryIds: Array.from(this.reversedEntryIds.values()),
+      holdsByAccount: Array.from(this.holdsByAccount.entries()).map(([k, v]) => [k, v.toString()]),
+      reservesByAccount: Array.from(this.reservesByAccount.entries()).map(([k, v]) => [k, v.toString()]),
+      sequenceCounter: this.sequenceCounter,
+    };
+  }
+
+  public hydrateState(state: SerializedLedgerState): void {
+    this.accounts.clear();
+    this.entries.clear();
+    this.transactionToEntryId.clear();
+    this.reversedEntryIds.clear();
+    this.holdsByAccount.clear();
+    this.reservesByAccount.clear();
+    this.activeLocks.clear();
+
+    for (const acc of state.accounts || []) {
+      this.accounts.set(acc.id, Object.freeze({ ...acc }));
+    }
+
+    for (const rawEntry of state.entries || []) {
+      const frozenLines = Object.freeze(
+        (rawEntry.lines || []).map((line) =>
+          Object.freeze({
+            id: line.id,
+            journalEntryId: line.journalEntryId,
+            ledgerAccountId: line.ledgerAccountId,
+            direction: line.direction,
+            amountMinor: BigInt(line.amountMinor),
+            currency: line.currency,
+            lineMemo: line.lineMemo,
+            createdAt: line.createdAt,
+          })
+        )
+      );
+      const frozenEntry: JournalEntryRecord = Object.freeze({
+        id: rawEntry.id,
+        entryNumber: rawEntry.entryNumber,
+        transactionId: rawEntry.transactionId,
+        accountingPeriodCode: rawEntry.accountingPeriodCode,
+        currency: rawEntry.currency,
+        totalDebitMinor: BigInt(rawEntry.totalDebitMinor),
+        totalCreditMinor: BigInt(rawEntry.totalCreditMinor),
+        description: rawEntry.description,
+        isReversal: rawEntry.isReversal,
+        reversesEntryId: rawEntry.reversesEntryId,
+        immutableHash: rawEntry.immutableHash,
+        postedAt: rawEntry.postedAt,
+        lines: frozenLines,
+      });
+      this.entries.set(frozenEntry.id, frozenEntry);
+    }
+
+    for (const [txId, entryId] of state.transactionToEntryId || []) {
+      this.transactionToEntryId.set(txId, entryId);
+    }
+    for (const entryId of state.reversedEntryIds || []) {
+      this.reversedEntryIds.add(entryId);
+    }
+    for (const [accId, minorStr] of state.holdsByAccount || []) {
+      this.holdsByAccount.set(accId, BigInt(minorStr));
+    }
+    for (const [accId, minorStr] of state.reservesByAccount || []) {
+      this.reservesByAccount.set(accId, BigInt(minorStr));
+    }
+    this.sequenceCounter = typeof state.sequenceCounter === 'number' ? state.sequenceCounter : 1000;
+  }
+}
+
+export interface SerializedLedgerLine {
+  id: string;
+  journalEntryId: string;
+  ledgerAccountId: string;
+  direction: EntryDirection;
+  amountMinor: string;
+  currency: CurrencyCode;
+  lineMemo: string;
+  createdAt: string;
+}
+
+export interface SerializedLedgerEntry {
+  id: string;
+  entryNumber: string;
+  transactionId: string;
+  accountingPeriodCode: string;
+  currency: CurrencyCode;
+  totalDebitMinor: string;
+  totalCreditMinor: string;
+  description: string;
+  isReversal: boolean;
+  reversesEntryId?: string;
+  immutableHash: string;
+  postedAt: string;
+  lines: SerializedLedgerLine[];
+}
+
+export interface SerializedLedgerState {
+  accounts: LedgerAccountRecord[];
+  entries: SerializedLedgerEntry[];
+  transactionToEntryId: [string, string][];
+  reversedEntryIds: string[];
+  holdsByAccount: [string, string][];
+  reservesByAccount: [string, string][];
+  sequenceCounter: number;
 }

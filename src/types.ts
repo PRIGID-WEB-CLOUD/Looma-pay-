@@ -4,6 +4,55 @@ export type ProjectAppId = 'core-pay' | 'developer-portal' | 'admin-console';
 export type WorkspaceId = 'personal' | 'business' | 'developers' | 'admin';
 
 export type AccountCategory = 'PERSONAL' | 'BUSINESS';
+export type CheckoutPaymentRail = 'MTN_MOMO_GH' | 'TELECEL_CASH_GH' | 'CARD_3DS' | 'LOOMA_WALLET';
+export type CheckoutCustomerField =
+  | 'FULL_NAME'
+  | 'EMAIL'
+  | 'PHONE'
+  | 'DELIVERY_ADDRESS'
+  | 'BILLING_ADDRESS'
+  | 'COMPANY_TAX_ID'
+  | 'ORDER_NOTE';
+export type MobileCheckoutLayout = '3in1' | '2in1';
+export type OAuthConnectScope =
+  | 'account:read'
+  | 'payments:write'
+  | 'payments:read'
+  | 'refunds:write'
+  | 'payouts:read'
+  | 'webhooks:write';
+
+export interface OAuthConnectClient {
+  id: string;
+  clientId: string;
+  ownerBusinessId?: string;
+  name: string;
+  description: string;
+  websiteUrl?: string;
+  redirectUris: string[];
+  allowedScopes: OAuthConnectScope[];
+  isPlatformVerified: boolean;
+  status: 'ACTIVE' | 'DISABLED' | 'REVOKED';
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface OAuthConnectConnection {
+  id: string;
+  clientId: string;
+  clientName: string;
+  clientWebsiteUrl?: string;
+  businessId: string;
+  businessName: string;
+  loomaMerchantId: string;
+  grantedScopes: OAuthConnectScope[];
+  authorizedByUserId: string;
+  authorizedByName: string;
+  status: 'ACTIVE' | 'REVOKED';
+  connectedAt: string;
+  lastUsedAt?: string;
+  revokedAt?: string;
+}
 
 export interface PlatformSnapshot {
   user: {
@@ -39,6 +88,9 @@ export interface PlatformSnapshot {
   transferRecipients?: {
     id: string;
     label: string;
+    displayName: string;
+    email: string;
+    recipientType: 'PERSONAL' | 'BUSINESS';
     currency: 'GHS' | 'USD' | 'EUR' | 'GBP';
   }[];
   activeBusinessRole: 'OWNER' | 'ADMIN' | 'FINANCE_STAFF' | 'VIEWER' | 'NONE';
@@ -77,6 +129,7 @@ export interface PlatformSnapshot {
     complianceStatus: string;
     label: string;
     ledgerAccountId: string;
+    defaultCheckoutId?: string;
     singleTxLimitMinor: string;
     dailyLimitMinor: string;
     createdAt: string;
@@ -129,6 +182,22 @@ export interface PlatformSnapshot {
     registrationNumber: string;
     tin: string;
     displayName: string;
+    checkoutBrandName?: string;
+    paymentLinkBrandName?: string;
+    checkoutIcon?: string;
+    checkoutAccentColor?: string;
+    customLogoUrl?: string;
+    showPoweredBy?: boolean;
+    poweredByLabel?: string;
+    contactPhone?: string;
+    contactEmail?: string;
+    defaultSuccessUrl?: string;
+    defaultCancelUrl?: string;
+    defaultExpiresInMinutes?: number;
+    supportedPaymentMethods?: CheckoutPaymentRail[];
+    checkoutCustomerFields?: CheckoutCustomerField[];
+    mobileCheckoutLayout?: MobileCheckoutLayout;
+    defaultCheckoutProductId?: string;
     mcc: string;
     countryCode: string;
     defaultCurrency: string;
@@ -138,6 +207,7 @@ export interface PlatformSnapshot {
     payoutDestinationVerified: boolean;
     payoutDestinationBank: string;
     payoutDestinationAccountMasked: string;
+    connectMerchantId?: string;
     members: {
       id: string;
       userId: string;
@@ -148,22 +218,111 @@ export interface PlatformSnapshot {
     }[];
     createdAt: string;
   }[];
+  orders: {
+    id: string;
+    merchantBusinessId: string;
+    orderReference: string;
+    currency: string;
+    subtotalMinor: string;
+    taxMinor: string;
+    discountMinor: string;
+    feeMinor: string;
+    totalMinor: string;
+    formattedTotal: string;
+    lineItems: {
+      id: string;
+      name: string;
+      quantity: number;
+      unitPriceMinor: string;
+      lineTotalMinor: string;
+      sku?: string;
+    }[];
+    description: string;
+    customerName?: string;
+    customerEmail?: string;
+    status: 'OPEN' | 'PAID' | 'CANCELLED';
+    createdAt: string;
+  }[];
+  carts: {
+    id: string;
+    merchantBusinessId: string;
+    label: string;
+    currency: string;
+    subtotalMinor: string;
+    taxMinor: string;
+    taxRateBps: number;
+    discountMinor: string;
+    feeMinor: string;
+    totalMinor: string;
+    formattedTotal: string;
+    lineItems: {
+      id: string;
+      name: string;
+      quantity: number;
+      unitPriceMinor: string;
+      lineTotalMinor: string;
+      sku?: string;
+    }[];
+    customerName?: string;
+    customerEmail?: string;
+    status: 'ACTIVE' | 'CHECKED_OUT';
+    createdAt: string;
+  }[];
   paymentIntents: {
     id: string;
+    ownerType: 'BUSINESS' | 'PERSONAL';
+    ownerId: string;
     merchantBusinessId: string;
     merchantName: string;
     merchantAccountId: string;
+    accountLabel?: string;
+    checkoutMode: 'FIXED_AMOUNT' | 'CUSTOMER_ENTERS_AMOUNT';
+    pricingSource: 'MERCHANT_FIXED' | 'ORDER' | 'CART' | 'CUSTOMER_ENTERED';
+    orderId?: string;
+    cartId?: string;
+    productId?: string;
     orderReference: string;
+    transactionReference: string;
+    linkedInvoiceNumber?: string;
+    generatedInvoiceNumber?: string;
     currency: string;
-    amountMinor: string;
+    amountMinor: string | null;
     formattedAmount: string;
+    minAmountMinor?: string;
+    maxAmountMinor?: string;
+    subtotalMinor?: string;
+    taxMinor?: string;
+    discountMinor?: string;
+    feeMinor?: string;
+    lineItems?: {
+      id: string;
+      name: string;
+      quantity: number;
+      unitPriceMinor: string;
+      lineTotalMinor: string;
+      sku?: string;
+    }[];
     description: string;
     status: string;
+    isAccountDefault: boolean;
+    deletable: boolean;
+    paymentsCount: number;
+    customBrandName?: string;
+    brandIcon?: string;
+    brandAccentColor?: string;
+    customLogoUrl?: string;
+    showPoweredBy?: boolean;
+    poweredByLabel?: string;
+    contactPhone?: string;
+    contactEmail?: string;
     customerEmail?: string;
     customerName?: string;
+    customerPhone?: string;
     selectedProvider?: string;
     paymentMethod?: string;
     transactionId?: string;
+    successUrl?: string;
+    cancelUrl?: string;
     isSimulated: boolean;
     expiresAt: string;
     createdAt: string;
@@ -173,6 +332,14 @@ export interface PlatformSnapshot {
     ownerType: 'PERSONAL' | 'BUSINESS';
     ownerId: string;
     ownerName: string;
+    customBrandName?: string;
+    brandIcon?: string;
+    brandAccentColor?: string;
+    customLogoUrl?: string;
+    showPoweredBy?: boolean;
+    poweredByLabel?: string;
+    contactPhone?: string;
+    contactEmail?: string;
     destinationAccountId: string;
     title: string;
     description: string;
@@ -273,16 +440,37 @@ export interface PlatformSnapshot {
     id: string;
     appId: string;
     appName: string;
+    businessId?: string;
+    label?: string;
     keyPrefix: string;
     maskedKey: string;
+    publishableKey?: string;
+    secretKeyMasked?: string;
+    encryptedKeyMasked?: string;
     scopes: string[];
     environment: string;
     status: string;
     createdAt: string;
+    rotatedAt?: string;
+  }[];
+  products: {
+    id: string;
+    merchantBusinessId: string;
+    name: string;
+    description: string;
+    billingType: 'RECURRING' | 'ONE_TIME';
+    billingInterval?: 'WEEKLY' | 'MONTHLY' | 'ANNUAL';
+    currency: string;
+    unitAmountMinor: string;
+    formattedPrice: string;
+    active: boolean;
+    createdAt: string;
+    updatedAt: string;
   }[];
   webhookEndpoints: {
     id: string;
     appId: string;
+    businessId?: string;
     url: string;
     signingSecretMasked: string;
     subscribedEvents: string[];
@@ -418,4 +606,6 @@ export interface PlatformSnapshot {
     regulatoryConfiguration: string;
     supportedPayoutDestinations: string[];
   }[];
+  oauthClients?: OAuthConnectClient[];
+  oauthConnections?: OAuthConnectConnection[];
 }

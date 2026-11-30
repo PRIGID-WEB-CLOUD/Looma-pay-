@@ -7,9 +7,9 @@ import {
   EyeOff,
   Check,
   AlertCircle,
-  ShieldCheck,
 } from 'lucide-react';
 import { AccountCategory, PlatformSnapshot } from '../types';
+import { apiFetch, setAuthToken } from '../utils/api';
 
 interface AuthPageProps {
   initialMode?: 'signin' | 'signup';
@@ -51,7 +51,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     }
     setSubmitting(true);
     try {
-      const res = await fetch('/v1/auth/login', {
+      setAuthToken(null);
+      const res = await apiFetch('/v1/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: email.trim(), password }),
@@ -97,7 +98,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
     setSubmitting(true);
     try {
-      const res = await fetch('/v1/auth/register', {
+      setAuthToken(null);
+      const res = await apiFetch('/v1/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -129,490 +131,461 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
-      {/* Clean Top Bar */}
-      <header className="bg-white border-b border-slate-200">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center">
-          <span className="text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap">
+    <div className="min-h-screen w-full grid grid-cols-1 lg:grid-cols-12 bg-white text-slate-900">
+      {/* Left Full-Height Brand & Platform Canvas */}
+      <aside className="hidden lg:flex lg:col-span-5 bg-slate-950 text-white flex-col justify-between p-12 xl:p-16 border-r border-slate-900">
+        <div>
+          <span className="text-lg font-bold tracking-tight text-white whitespace-nowrap">
             Looma Pay
           </span>
         </div>
-      </header>
 
-      {/* Main Split Content */}
-      <main className="flex-1 flex items-center justify-center px-4 py-10 sm:px-6 lg:py-14">
-        <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
-          {/* Left Column: Clear Product Overview */}
-          <div className="lg:col-span-6 space-y-8 lg:pt-6">
-            <div className="space-y-4">
-              <p className="text-sm font-semibold text-blue-600">
-                One sign-in for Personal &amp; Business banking
-              </p>
-              <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 text-balance leading-tight">
-                Modern accounts built for how you move money.
-              </h1>
-              <p className="text-base text-slate-600 leading-relaxed max-w-lg">
-                Sign in to go straight to your dedicated Personal or Business workspace—or create a
-                new account tailored to your goals in seconds.
+        <div className="space-y-10 max-w-md">
+          <div className="space-y-4">
+            <h1 className="text-3xl xl:text-4xl font-bold tracking-tight leading-[1.15] text-white text-balance">
+              Modern accounts built for how you move money.
+            </h1>
+            <p className="text-base text-slate-300 leading-relaxed">
+              Manage multi-currency personal wallets, merchant checkouts, payouts, and OAuth 2.0 Connect from one unified financial ledger.
+            </p>
+          </div>
+
+          <div className="border-t border-slate-800 pt-7 space-y-6">
+            <div className="space-y-1">
+              <h2 className="text-sm font-semibold text-white tracking-wide">
+                01. Multi-Currency Accounts
+              </h2>
+              <p className="text-sm text-slate-400 leading-relaxed">
+                Hold and transfer USD, GHS, EUR, and GBP with double-entry ledger integrity.
               </p>
             </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
-                <div className="w-9 h-9 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
-                  <User className="w-4 h-4" />
-                </div>
-                <div className="space-y-1">
-                  <h2 className="text-sm font-semibold text-slate-900">Personal Account</h2>
-                  <p className="text-xs text-slate-600 leading-relaxed">
-                    Multi-currency wallets, instant transfers, linked cards, and bill management.
-                  </p>
-                </div>
-              </div>
-
-              <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
-                <div className="w-9 h-9 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center">
-                  <Building2 className="w-4 h-4" />
-                </div>
-                <div className="space-y-1">
-                  <h2 className="text-sm font-semibold text-slate-900">Business Account</h2>
-                  <p className="text-xs text-slate-600 leading-relaxed">
-                    Customer checkouts, invoice payment links, team roles, and bank payouts.
-                  </p>
-                </div>
-              </div>
+            <div className="space-y-1">
+              <h2 className="text-sm font-semibold text-white tracking-wide">
+                02. Hosted Checkout &amp; Payouts
+              </h2>
+              <p className="text-sm text-slate-400 leading-relaxed">
+                Accept payments via hosted checkout links, verify status server-side, and settle payouts cleanly.
+              </p>
             </div>
-
-            <div className="flex items-start gap-3 text-xs text-slate-500 pt-2">
-              <ShieldCheck className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
-              <p className="leading-relaxed">
-                Personal and Business dashboards are strictly separated by account type, with
-                encrypted credentials and multi-factor protection.
+            <div className="space-y-1">
+              <h2 className="text-sm font-semibold text-white tracking-wide">
+                03. OAuth 2.0 &amp; API Connect
+              </h2>
+              <p className="text-sm text-slate-400 leading-relaxed">
+                Connect external storefronts using your default Secret Key and merchant Connect ID.
               </p>
             </div>
           </div>
+        </div>
 
-          {/* Right Column: Shared Authentication Card */}
-          <div className="lg:col-span-6 w-full">
-            <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-xs space-y-6">
-              {/* Mode Toggle */}
-              <div
-                role="tablist"
-                aria-label="Authentication mode"
-                className="p-1 bg-slate-100 rounded-xl grid grid-cols-2 gap-1"
+        <div className="border-t border-slate-800/90 pt-6 flex items-center justify-between gap-4 text-xs text-slate-400">
+          <span>© 2026 Looma Pay</span>
+          <span>Bank-grade encryption · MFA protected</span>
+        </div>
+      </aside>
+
+      {/* Right Full-Screen Authentication Form Workspace */}
+      <div className="lg:col-span-7 flex flex-col min-h-screen bg-white">
+        {/* Mobile Top Bar */}
+        <header className="lg:hidden px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-white">
+          <span className="text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap">
+            Looma Pay
+          </span>
+          <span className="text-xs font-medium text-slate-500 whitespace-nowrap">
+            Personal · Business
+          </span>
+        </header>
+
+        <main className="flex-1 flex flex-col justify-center px-6 py-10 sm:px-12 lg:px-16 xl:px-24">
+          <div className="w-full max-w-xl mx-auto space-y-7">
+            {/* Mobile Headline */}
+            <div className="lg:hidden space-y-1.5">
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900 text-balance">
+                Modern accounts built for how you move money.
+              </h1>
+            </div>
+
+            {/* Mode Toggle */}
+            <div
+              role="tablist"
+              aria-label="Authentication mode"
+              className="p-1 bg-slate-100 rounded-xl grid grid-cols-2 gap-1"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'signin'}
+                onClick={() => switchMode('signin')}
+                className={`py-2.5 px-4 min-h-[44px] text-sm font-semibold rounded-lg transition-all whitespace-nowrap ${
+                  mode === 'signin'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
               >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === 'signin'}
-                  onClick={() => switchMode('signin')}
-                  className={`py-2.5 px-4 min-h-[42px] text-sm font-semibold rounded-lg transition-all whitespace-nowrap ${
-                    mode === 'signin'
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  Sign In
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === 'signup'}
-                  onClick={() => switchMode('signup')}
-                  className={`py-2.5 px-4 min-h-[42px] text-sm font-semibold rounded-lg transition-all whitespace-nowrap ${
-                    mode === 'signup'
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  Create Account
-                </button>
+                Sign In
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'signup'}
+                onClick={() => switchMode('signup')}
+                className={`py-2.5 px-4 min-h-[44px] text-sm font-semibold rounded-lg transition-all whitespace-nowrap ${
+                  mode === 'signup'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Create Account
+              </button>
+            </div>
+
+            {error && (
+              <div
+                role="alert"
+                className="flex items-start gap-2.5 p-3.5 rounded-xl bg-red-50 border border-red-200 text-sm text-red-800"
+              >
+                <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                <span>{error}</span>
               </div>
+            )}
 
-              {error && (
-                <div
-                  role="alert"
-                  className="flex items-start gap-2.5 p-3.5 rounded-xl bg-red-50 border border-red-200 text-sm text-red-800"
-                >
-                  <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
-                  <span>{error}</span>
+            {mode === 'signin' ? (
+              <div className="space-y-6">
+                <div>
+                  <h2 className="text-2xl font-bold tracking-tight text-slate-900">Welcome back</h2>
+                  <p className="text-sm text-slate-500 mt-1.5">
+                    Sign in with your email and password to open your dashboard.
+                  </p>
                 </div>
-              )}
 
-              {mode === 'signin' ? (
-                <div className="space-y-6">
+                <form onSubmit={handleSignInSubmit} className="space-y-5">
                   <div>
-                    <h2 className="text-xl font-bold text-slate-900">Welcome back</h2>
-                    <p className="text-sm text-slate-500 mt-1">
-                      Sign in with your email and password to open your dashboard.
-                    </p>
+                    <label
+                      htmlFor="signin-email"
+                      className="block text-sm font-medium text-slate-700 mb-1.5"
+                    >
+                      Email address
+                    </label>
+                    <input
+                      id="signin-email"
+                      type="email"
+                      autoComplete="email"
+                      required
+                      value={loginEmail}
+                      onChange={(e) => setLoginEmail(e.target.value)}
+                      placeholder="you@example.com"
+                      className="w-full px-4 py-3 min-h-[48px] text-[15px] bg-white border border-slate-300 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600"
+                    />
                   </div>
 
-                  <form onSubmit={handleSignInSubmit} className="space-y-4">
-                    <div>
+                  <div>
+                    <label
+                      htmlFor="signin-password"
+                      className="block text-sm font-medium text-slate-700 mb-1.5"
+                    >
+                      Password
+                    </label>
+                    <div className="relative">
+                      <input
+                        id="signin-password"
+                        type={showLoginPassword ? 'text' : 'password'}
+                        autoComplete="current-password"
+                        required
+                        value={loginPassword}
+                        onChange={(e) => setLoginPassword(e.target.value)}
+                        placeholder="Enter your password"
+                        className="w-full pl-4 pr-12 py-3 min-h-[48px] text-[15px] bg-white border border-slate-300 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600"
+                      />
+                      <button
+                        type="button"
+                        aria-label={showLoginPassword ? 'Hide password' : 'Show password'}
+                        onClick={() => setShowLoginPassword((v) => !v)}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 min-w-[40px] min-h-[40px] flex items-center justify-center text-slate-400 hover:text-slate-700 rounded-lg"
+                      >
+                        {showLoginPassword ? (
+                          <EyeOff className="w-4 h-4" />
+                        ) : (
+                          <Eye className="w-4 h-4" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="w-full py-3 px-5 min-h-[48px] text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-60 rounded-xl transition-colors flex items-center justify-center gap-2"
+                  >
+                    <span>{submitting ? 'Signing in...' : 'Sign In'}</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </form>
+
+                <div className="pt-5 border-t border-slate-200 flex items-center justify-between gap-4 text-sm">
+                  <span className="text-slate-500">New to Looma Pay?</span>
+                  <button
+                    type="button"
+                    onClick={() => switchMode('signup')}
+                    className="font-semibold text-blue-600 hover:text-blue-700 transition-colors whitespace-nowrap"
+                  >
+                    Create an account
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-6">
+                <div>
+                  <h2 className="text-2xl font-bold tracking-tight text-slate-900">Create your account</h2>
+                  <p className="text-sm text-slate-500 mt-1.5">
+                    First, choose whether you are opening a Personal or Business account.
+                  </p>
+                </div>
+
+                <form onSubmit={handleSignUpSubmit} className="space-y-4">
+                  {/* Required Account Type Selection */}
+                  <div className="space-y-2">
+                    <span className="block text-sm font-medium text-slate-700">
+                      Account type
+                    </span>
+                    <div
+                      role="radiogroup"
+                      aria-label="Account type"
+                      className="grid grid-cols-1 sm:grid-cols-2 gap-3"
+                    >
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={accountType === 'PERSONAL'}
+                        onClick={() => setAccountType('PERSONAL')}
+                        className={`p-4 text-left rounded-xl border transition-all flex items-center justify-between gap-3 ${
+                          accountType === 'PERSONAL'
+                            ? 'border-blue-600 bg-blue-50/50 ring-1 ring-blue-600'
+                            : 'border-slate-200 bg-white hover:border-slate-300'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div
+                            className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+                              accountType === 'PERSONAL'
+                                ? 'bg-blue-600 text-white'
+                                : 'bg-slate-100 text-slate-600'
+                            }`}
+                          >
+                            <User className="w-4 h-4" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-sm font-semibold text-slate-900">Personal</div>
+                            <div className="text-xs text-slate-500 truncate">
+                              Wallet &amp; transfers
+                            </div>
+                          </div>
+                        </div>
+                        {accountType === 'PERSONAL' && (
+                          <span className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center shrink-0">
+                            <Check className="w-3 h-3" />
+                          </span>
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={accountType === 'BUSINESS'}
+                        onClick={() => setAccountType('BUSINESS')}
+                        className={`p-4 text-left rounded-xl border transition-all flex items-center justify-between gap-3 ${
+                          accountType === 'BUSINESS'
+                            ? 'border-blue-600 bg-blue-50/50 ring-1 ring-blue-600'
+                            : 'border-slate-200 bg-white hover:border-slate-300'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div
+                            className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+                              accountType === 'BUSINESS'
+                                ? 'bg-blue-600 text-white'
+                                : 'bg-slate-100 text-slate-600'
+                            }`}
+                          >
+                            <Building2 className="w-4 h-4" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-sm font-semibold text-slate-900">Business</div>
+                            <div className="text-xs text-slate-500 truncate">
+                              Checkouts &amp; payouts
+                            </div>
+                          </div>
+                        </div>
+                        {accountType === 'BUSINESS' && (
+                          <span className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center shrink-0">
+                            <Check className="w-3 h-3" />
+                          </span>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="signup-name"
+                      className="block text-sm font-medium text-slate-700 mb-1.5"
+                    >
+                      Full name
+                    </label>
+                    <input
+                      id="signup-name"
+                      type="text"
+                      autoComplete="name"
+                      required
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      placeholder="Jordan Taylor"
+                      className="w-full px-4 py-3 min-h-[48px] text-[15px] bg-white border border-slate-300 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600"
+                    />
+                  </div>
+
+                  {accountType === 'BUSINESS' && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label
+                          htmlFor="signup-business-name"
+                          className="block text-sm font-medium text-slate-700 mb-1.5"
+                        >
+                          Business name
+                        </label>
+                        <input
+                          id="signup-business-name"
+                          type="text"
+                          required
+                          value={businessName}
+                          onChange={(e) => setBusinessName(e.target.value)}
+                          placeholder="Northstar Studio LLC"
+                          className="w-full px-4 py-3 min-h-[48px] text-[15px] bg-white border border-slate-300 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600"
+                        />
+                      </div>
+                      <div>
+                        <label
+                          htmlFor="signup-industry"
+                          className="block text-sm font-medium text-slate-700 mb-1.5"
+                        >
+                          Industry
+                        </label>
+                        <select
+                          id="signup-industry"
+                          value={industry}
+                          onChange={(e) => setIndustry(e.target.value)}
+                          className="w-full pl-4 pr-8 py-3 min-h-[48px] text-[15px] bg-white border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600"
+                        >
+                          <option value="Retail & Commerce">Retail &amp; Commerce</option>
+                          <option value="Software & SaaS">Software &amp; SaaS</option>
+                          <option value="Food & Hospitality">Food &amp; Hospitality</option>
+                          <option value="Professional Services">Professional Services</option>
+                          <option value="Logistics & Trade">Logistics &amp; Trade</option>
+                        </select>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="sm:col-span-2">
                       <label
-                        htmlFor="signin-email"
+                        htmlFor="signup-email"
                         className="block text-sm font-medium text-slate-700 mb-1.5"
                       >
                         Email address
                       </label>
                       <input
-                        id="signin-email"
+                        id="signup-email"
                         type="email"
                         autoComplete="email"
                         required
-                        value={loginEmail}
-                        onChange={(e) => setLoginEmail(e.target.value)}
-                        placeholder="you@example.com"
-                        className="w-full px-3.5 py-2.5 min-h-[44px] text-sm bg-white border border-slate-300 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                        value={signupEmail}
+                        onChange={(e) => setSignupEmail(e.target.value)}
+                        placeholder="jordan@company.com"
+                        className="w-full px-4 py-3 min-h-[48px] text-[15px] bg-white border border-slate-300 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600"
                       />
                     </div>
-
                     <div>
                       <label
-                        htmlFor="signin-password"
+                        htmlFor="signup-currency"
                         className="block text-sm font-medium text-slate-700 mb-1.5"
                       >
-                        Password
+                        Currency
                       </label>
-                      <div className="relative">
-                        <input
-                          id="signin-password"
-                          type={showLoginPassword ? 'text' : 'password'}
-                          autoComplete="current-password"
-                          required
-                          value={loginPassword}
-                          onChange={(e) => setLoginPassword(e.target.value)}
-                          placeholder="Enter your password"
-                          className="w-full pl-3.5 pr-11 py-2.5 min-h-[44px] text-sm bg-white border border-slate-300 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
-                        />
-                        <button
-                          type="button"
-                          aria-label={showLoginPassword ? 'Hide password' : 'Show password'}
-                          onClick={() => setShowLoginPassword((v) => !v)}
-                          className="absolute right-2 top-1/2 -translate-y-1/2 p-2 text-slate-400 hover:text-slate-700"
-                        >
-                          {showLoginPassword ? (
-                            <EyeOff className="w-4 h-4" />
-                          ) : (
-                            <Eye className="w-4 h-4" />
-                          )}
-                        </button>
-                      </div>
-                    </div>
-
-                    <button
-                      type="submit"
-                      disabled={submitting}
-                      className="w-full py-2.5 px-4 min-h-[44px] text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-60 rounded-lg transition-colors flex items-center justify-center gap-2"
-                    >
-                      <span>{submitting ? 'Signing in...' : 'Sign In'}</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </button>
-                  </form>
-
-                  {/* Quick Demo Account Sign-In */}
-                  <div className="pt-5 border-t border-slate-200 space-y-3">
-                    <p className="text-xs font-medium text-slate-500">
-                      Quick demo sign-in
-                    </p>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      <button
-                        type="button"
-                        disabled={submitting}
-                        onClick={() => submitLogin('esi.mansa@looma.com', 'LoomaDemo2026!')}
-                        className="p-3 text-left rounded-xl border border-slate-200 hover:border-blue-300 hover:bg-blue-50/40 transition-colors flex items-center gap-3 min-h-[56px]"
+                      <select
+                        id="signup-currency"
+                        value={defaultCurrency}
+                        onChange={(e) =>
+                          setDefaultCurrency(e.target.value as 'USD' | 'GHS' | 'EUR' | 'GBP')
+                        }
+                        className="w-full pl-4 pr-8 py-3 min-h-[48px] text-[15px] bg-white border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600"
                       >
-                        <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-                          <User className="w-4 h-4" />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="text-xs font-semibold text-slate-900 truncate">
-                            Personal Demo
-                          </div>
-                          <div className="text-[11px] text-slate-500 truncate">
-                            Esi Mansa
-                          </div>
-                        </div>
-                      </button>
-
-                      <button
-                        type="button"
-                        disabled={submitting}
-                        onClick={() => submitLogin('kwame.mensah@looma.com', 'LoomaDemo2026!')}
-                        className="p-3 text-left rounded-xl border border-slate-200 hover:border-blue-300 hover:bg-blue-50/40 transition-colors flex items-center gap-3 min-h-[56px]"
-                      >
-                        <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
-                          <Building2 className="w-4 h-4" />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="text-xs font-semibold text-slate-900 truncate">
-                            Business Demo
-                          </div>
-                          <div className="text-[11px] text-slate-500 truncate">
-                            Accra Artisan Roasters
-                          </div>
-                        </div>
-                      </button>
+                        <option value="USD">USD ($)</option>
+                        <option value="GHS">GHS (GH₵)</option>
+                        <option value="EUR">EUR (€)</option>
+                        <option value="GBP">GBP (£)</option>
+                      </select>
                     </div>
                   </div>
-                </div>
-              ) : (
-                <div className="space-y-5">
+
                   <div>
-                    <h2 className="text-xl font-bold text-slate-900">Create your account</h2>
-                    <p className="text-sm text-slate-500 mt-1">
-                      First, choose whether you are opening a Personal or Business account.
-                    </p>
+                    <label
+                      htmlFor="signup-password"
+                      className="block text-sm font-medium text-slate-700 mb-1.5"
+                    >
+                      Password
+                    </label>
+                    <div className="relative">
+                      <input
+                        id="signup-password"
+                        type={showSignupPassword ? 'text' : 'password'}
+                        autoComplete="new-password"
+                        required
+                        minLength={8}
+                        value={signupPassword}
+                        onChange={(e) => setSignupPassword(e.target.value)}
+                        placeholder="At least 8 characters"
+                        className="w-full pl-4 pr-12 py-3 min-h-[48px] text-[15px] bg-white border border-slate-300 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600"
+                      />
+                      <button
+                        type="button"
+                        aria-label={showSignupPassword ? 'Hide password' : 'Show password'}
+                        onClick={() => setShowSignupPassword((v) => !v)}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 min-w-[40px] min-h-[40px] flex items-center justify-center text-slate-400 hover:text-slate-700 rounded-lg"
+                      >
+                        {showSignupPassword ? (
+                          <EyeOff className="w-4 h-4" />
+                        ) : (
+                          <Eye className="w-4 h-4" />
+                        )}
+                      </button>
+                    </div>
                   </div>
 
-                  <form onSubmit={handleSignUpSubmit} className="space-y-4">
-                    {/* Required Account Type Selection */}
-                    <div className="space-y-2">
-                      <span className="block text-sm font-medium text-slate-700">
-                        Account type
-                      </span>
-                      <div
-                        role="radiogroup"
-                        aria-label="Account type"
-                        className="grid grid-cols-1 sm:grid-cols-2 gap-3"
-                      >
-                        <button
-                          type="button"
-                          role="radio"
-                          aria-checked={accountType === 'PERSONAL'}
-                          onClick={() => setAccountType('PERSONAL')}
-                          className={`p-4 text-left rounded-xl border transition-all flex flex-col gap-2 ${
-                            accountType === 'PERSONAL'
-                              ? 'border-blue-600 bg-blue-50/50 ring-1 ring-blue-600'
-                              : 'border-slate-200 bg-white hover:border-slate-300'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between w-full">
-                            <div
-                              className={`w-8 h-8 rounded-lg flex items-center justify-center ${
-                                accountType === 'PERSONAL'
-                                  ? 'bg-blue-600 text-white'
-                                  : 'bg-slate-100 text-slate-600'
-                              }`}
-                            >
-                              <User className="w-4 h-4" />
-                            </div>
-                            {accountType === 'PERSONAL' && (
-                              <span className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center">
-                                <Check className="w-3 h-3" />
-                              </span>
-                            )}
-                          </div>
-                          <div>
-                            <div className="text-sm font-semibold text-slate-900">Personal</div>
-                            <div className="text-xs text-slate-500 mt-0.5">
-                              Everyday wallet &amp; transfers
-                            </div>
-                          </div>
-                        </button>
-
-                        <button
-                          type="button"
-                          role="radio"
-                          aria-checked={accountType === 'BUSINESS'}
-                          onClick={() => setAccountType('BUSINESS')}
-                          className={`p-4 text-left rounded-xl border transition-all flex flex-col gap-2 ${
-                            accountType === 'BUSINESS'
-                              ? 'border-blue-600 bg-blue-50/50 ring-1 ring-blue-600'
-                              : 'border-slate-200 bg-white hover:border-slate-300'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between w-full">
-                            <div
-                              className={`w-8 h-8 rounded-lg flex items-center justify-center ${
-                                accountType === 'BUSINESS'
-                                  ? 'bg-blue-600 text-white'
-                                  : 'bg-slate-100 text-slate-600'
-                              }`}
-                            >
-                              <Building2 className="w-4 h-4" />
-                            </div>
-                            {accountType === 'BUSINESS' && (
-                              <span className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center">
-                                <Check className="w-3 h-3" />
-                              </span>
-                            )}
-                          </div>
-                          <div>
-                            <div className="text-sm font-semibold text-slate-900">Business</div>
-                            <div className="text-xs text-slate-500 mt-0.5">
-                              Checkouts, payouts &amp; team
-                            </div>
-                          </div>
-                        </button>
-                      </div>
-                    </div>
-
-                    <div>
-                      <label
-                        htmlFor="signup-name"
-                        className="block text-sm font-medium text-slate-700 mb-1.5"
-                      >
-                        Full name
-                      </label>
-                      <input
-                        id="signup-name"
-                        type="text"
-                        autoComplete="name"
-                        required
-                        value={fullName}
-                        onChange={(e) => setFullName(e.target.value)}
-                        placeholder="Jordan Taylor"
-                        className="w-full px-3.5 py-2.5 min-h-[44px] text-sm bg-white border border-slate-300 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
-                      />
-                    </div>
-
-                    {accountType === 'BUSINESS' && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                          <label
-                            htmlFor="signup-business-name"
-                            className="block text-sm font-medium text-slate-700 mb-1.5"
-                          >
-                            Business name
-                          </label>
-                          <input
-                            id="signup-business-name"
-                            type="text"
-                            required
-                            value={businessName}
-                            onChange={(e) => setBusinessName(e.target.value)}
-                            placeholder="Northstar Studio LLC"
-                            className="w-full px-3.5 py-2.5 min-h-[44px] text-sm bg-white border border-slate-300 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
-                          />
-                        </div>
-                        <div>
-                          <label
-                            htmlFor="signup-industry"
-                            className="block text-sm font-medium text-slate-700 mb-1.5"
-                          >
-                            Industry
-                          </label>
-                          <select
-                            id="signup-industry"
-                            value={industry}
-                            onChange={(e) => setIndustry(e.target.value)}
-                            className="w-full pl-3.5 pr-8 py-2.5 min-h-[44px] text-sm bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
-                          >
-                            <option value="Retail & Commerce">Retail &amp; Commerce</option>
-                            <option value="Software & SaaS">Software &amp; SaaS</option>
-                            <option value="Food & Hospitality">Food &amp; Hospitality</option>
-                            <option value="Professional Services">Professional Services</option>
-                            <option value="Logistics & Trade">Logistics &amp; Trade</option>
-                          </select>
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      <div className="sm:col-span-2">
-                        <label
-                          htmlFor="signup-email"
-                          className="block text-sm font-medium text-slate-700 mb-1.5"
-                        >
-                          Email address
-                        </label>
-                        <input
-                          id="signup-email"
-                          type="email"
-                          autoComplete="email"
-                          required
-                          value={signupEmail}
-                          onChange={(e) => setSignupEmail(e.target.value)}
-                          placeholder="jordan@company.com"
-                          className="w-full px-3.5 py-2.5 min-h-[44px] text-sm bg-white border border-slate-300 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
-                        />
-                      </div>
-                      <div>
-                        <label
-                          htmlFor="signup-currency"
-                          className="block text-sm font-medium text-slate-700 mb-1.5"
-                        >
-                          Currency
-                        </label>
-                        <select
-                          id="signup-currency"
-                          value={defaultCurrency}
-                          onChange={(e) =>
-                            setDefaultCurrency(e.target.value as 'USD' | 'GHS' | 'EUR' | 'GBP')
-                          }
-                          className="w-full pl-3.5 pr-8 py-2.5 min-h-[44px] text-sm bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
-                        >
-                          <option value="USD">USD ($)</option>
-                          <option value="GHS">GHS (GH₵)</option>
-                          <option value="EUR">EUR (€)</option>
-                          <option value="GBP">GBP (£)</option>
-                        </select>
-                      </div>
-                    </div>
-
-                    <div>
-                      <label
-                        htmlFor="signup-password"
-                        className="block text-sm font-medium text-slate-700 mb-1.5"
-                      >
-                        Password
-                      </label>
-                      <div className="relative">
-                        <input
-                          id="signup-password"
-                          type={showSignupPassword ? 'text' : 'password'}
-                          autoComplete="new-password"
-                          required
-                          minLength={8}
-                          value={signupPassword}
-                          onChange={(e) => setSignupPassword(e.target.value)}
-                          placeholder="At least 8 characters"
-                          className="w-full pl-3.5 pr-11 py-2.5 min-h-[44px] text-sm bg-white border border-slate-300 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600"
-                        />
-                        <button
-                          type="button"
-                          aria-label={showSignupPassword ? 'Hide password' : 'Show password'}
-                          onClick={() => setShowSignupPassword((v) => !v)}
-                          className="absolute right-2 top-1/2 -translate-y-1/2 p-2 text-slate-400 hover:text-slate-700"
-                        >
-                          {showSignupPassword ? (
-                            <EyeOff className="w-4 h-4" />
-                          ) : (
-                            <Eye className="w-4 h-4" />
-                          )}
-                        </button>
-                      </div>
-                    </div>
-
-                    <button
-                      type="submit"
-                      disabled={submitting}
-                      className="w-full py-2.5 px-4 min-h-[44px] text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-60 rounded-lg transition-colors flex items-center justify-center gap-2"
-                    >
-                      <span>
-                        {submitting
-                          ? 'Creating account...'
-                          : accountType === 'BUSINESS'
-                          ? 'Create Business Account'
-                          : 'Create Personal Account'}
-                      </span>
-                      <ArrowRight className="w-4 h-4" />
-                    </button>
-                  </form>
-                </div>
-              )}
-            </div>
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="w-full py-3 px-5 min-h-[48px] text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-60 rounded-xl transition-colors flex items-center justify-center gap-2"
+                  >
+                    <span>
+                      {submitting
+                        ? 'Creating account...'
+                        : accountType === 'BUSINESS'
+                        ? 'Create Business Account'
+                        : 'Create Personal Account'}
+                    </span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </form>
+              </div>
+            )}
           </div>
-        </div>
-      </main>
+        </main>
 
-      {/* Clean Minimal Footer */}
-      <footer className="px-6 py-4 bg-white border-t border-slate-200 text-xs text-slate-500 flex flex-col sm:flex-row items-center justify-between gap-2">
-        <div>© 2026 Looma Pay · Personal &amp; Business Payments</div>
-        <div>Protected with bank-grade encryption and multi-factor authentication</div>
-      </footer>
+        {/* Mobile Footer */}
+        <footer className="lg:hidden px-6 py-4 bg-white border-t border-slate-200 text-xs text-slate-500 text-center">
+          © 2026 Looma Pay · Personal &amp; Business Payments
+        </footer>
+      </div>
     </div>
   );
 };

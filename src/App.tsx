@@ -38,6 +38,9 @@ import { PersonalWorkspace } from './components/PersonalWorkspace';
 import { BusinessWorkspace } from './components/BusinessWorkspace';
 import { DeveloperWorkspace } from './components/CreatorAndDeveloperWorkspaces';
 import { AdminWorkspace } from './components/AdminWorkspace';
+import { HostedCheckoutPage } from './components/HostedCheckoutPage';
+import { PaymentLinkPage } from './components/PaymentLinkPage';
+import { OAuthAuthorizePage } from './components/OAuthAuthorizePage';
 
 interface NavSubItem {
   label: string;
@@ -59,9 +62,9 @@ const WORKSPACE_ROUTES: Record<
       { label: 'Accounts', path: '/personal/accounts', icon: Globe },
       { label: 'Activity', path: '/personal/transactions', icon: ReceiptText },
       { label: 'Send Money', path: '/personal/send', icon: Send },
+      { label: 'Bank Transfer', path: '/personal/bank-transfer', icon: Building2 },
       { label: 'Request Money', path: '/personal/receive', icon: ArrowDownLeft },
-      { label: 'Cards & Banks', path: '/personal/payment-methods', icon: CreditCard },
-      { label: 'Subscriptions', path: '/personal/subscriptions', icon: Repeat },
+      { label: 'Recurring Bills', path: '/personal/subscriptions', icon: Repeat },
       { label: 'Security', path: '/personal/security', icon: ShieldCheck },
       { label: 'Settings', path: '/personal/settings', icon: Settings },
     ],
@@ -72,16 +75,18 @@ const WORKSPACE_ROUTES: Record<
     defaultPath: '/business',
     items: [
       { label: 'Overview', path: '/business', icon: LayoutGrid },
-      { label: 'Checkout', path: '/business/checkout', icon: ShoppingBag },
+      { label: 'Checkout Integration', path: '/business/checkout', icon: Plug },
       { label: 'Accounts', path: '/business/accounts', icon: Building2 },
+      { label: 'Cards & Banks', path: '/business/payment-methods', icon: CreditCard },
       { label: 'Collections', path: '/business/collections', icon: Inbox },
       { label: 'Payouts', path: '/business/payouts', icon: ArrowUpRight },
       { label: 'Refunds', path: '/business/refunds', icon: RotateCcw },
       { label: 'Payment Links', path: '/business/payment-links', icon: Link2 },
+      { label: 'Subscriptions', path: '/business/subscriptions', icon: Repeat },
       { label: 'Transactions', path: '/business/transactions', icon: ReceiptText },
       { label: 'Team', path: '/business/team', icon: Users },
       { label: 'Reports', path: '/business/reports', icon: BarChart3 },
-      { label: 'Integrations', path: '/business/integrations', icon: Plug },
+      { label: 'API Keys', path: '/business/api-keys', icon: KeyRound },
       { label: 'Settings', path: '/business/settings', icon: Settings },
     ],
   },
@@ -122,19 +127,53 @@ const WORKSPACE_ROUTES: Record<
   },
 };
 
+function stripQuery(rawPath: string): string {
+  const qIndex = rawPath.indexOf('?');
+  const pathOnly = qIndex >= 0 ? rawPath.slice(0, qIndex) : rawPath;
+  return pathOnly.replace(/\/+$/, '') || '/';
+}
+
 function isStandalonePortalPath(pathname: string): boolean {
-  const cleaned = pathname.replace(/\/+$/, '') || '/';
+  const cleaned = stripQuery(pathname);
   return cleaned.startsWith('/developers') || cleaned.startsWith('/admin');
 }
 
+function parseHostedRoute(
+  pathname: string
+): { mode: 'payment-link' | 'checkout' | 'oauth-authorize'; identifier: string } | null {
+  const cleaned = stripQuery(pathname);
+  if (cleaned === '/oauth/authorize' || cleaned === '/connect/oauth/authorize') {
+    return { mode: 'oauth-authorize', identifier: 'authorize' };
+  }
+  const payMatch = cleaned.match(/^\/pay\/([^/]+)$/);
+  if (payMatch) {
+    return { mode: 'payment-link', identifier: decodeURIComponent(payMatch[1]) };
+  }
+  const checkoutMatch = cleaned.match(/^\/checkout\/([^/]+)$/);
+  if (checkoutMatch) {
+    return { mode: 'checkout', identifier: decodeURIComponent(checkoutMatch[1]) };
+  }
+  return null;
+}
+
+function isPublicHostedPath(pathname: string): boolean {
+  return parseHostedRoute(pathname) !== null;
+}
+
 function normalizePath(rawPath: string): string {
-  const cleaned = rawPath.replace(/\/+$/, '') || '/';
+  const qIndex = rawPath.indexOf('?');
+  const query = qIndex >= 0 ? rawPath.slice(qIndex) : '';
+  const cleaned = stripQuery(rawPath);
   if (cleaned === '/' || cleaned === '/auth' || cleaned === '/login' || cleaned === '/signup') {
     return cleaned;
+  }
+  if (isPublicHostedPath(cleaned)) {
+    return `${cleaned}${query}`;
   }
   if (cleaned.startsWith('/creator')) return '/personal';
   const allValidPaths = Object.values(WORKSPACE_ROUTES).flatMap((w) => w.items.map((i) => i.path));
   if (allValidPaths.includes(cleaned)) return cleaned;
+  if (cleaned === '/business/connect') return '/business/api-keys';
   if (cleaned.startsWith('/business')) return '/business';
   if (cleaned.startsWith('/developers')) return '/developers';
   if (cleaned.startsWith('/admin')) return '/admin';
@@ -142,9 +181,10 @@ function normalizePath(rawPath: string): string {
 }
 
 function resolveWorkspaceFromPath(pathname: string): WorkspaceId {
-  if (pathname.startsWith('/business')) return 'business';
-  if (pathname.startsWith('/developers')) return 'developers';
-  if (pathname.startsWith('/admin')) return 'admin';
+  const cleaned = stripQuery(pathname);
+  if (cleaned.startsWith('/business')) return 'business';
+  if (cleaned.startsWith('/developers')) return 'developers';
+  if (cleaned.startsWith('/admin')) return 'admin';
   return 'personal';
 }
 
@@ -164,23 +204,64 @@ function formatRoleLabel(role: string): string {
 }
 
 export function App() {
-  const [currentPath, setCurrentPath] = useState<string>(() => normalizePath(window.location.pathname));
+  const [currentPath, setCurrentPath] = useState<string>(() =>
+    normalizePath(`${window.location.pathname}${window.location.search}`)
+  );
   const [snapshot, setSnapshot] = useState<PlatformSnapshot | null>(null);
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
+  const [sessionRestoring, setSessionRestoring] = useState<boolean>(
+    () => !isStandalonePortalPath(window.location.pathname)
+  );
   const [loading, setLoading] = useState<boolean>(() => isStandalonePortalPath(window.location.pathname));
   const [error, setError] = useState<string | null>(null);
   const [switchingUser, setSwitchingUser] = useState<boolean>(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
 
   const isStandalonePortal = isStandalonePortalPath(currentPath);
+  const hostedRoute = parseHostedRoute(currentPath);
 
   useEffect(() => {
     const onPopState = () => {
-      setCurrentPath(normalizePath(window.location.pathname));
+      setCurrentPath(normalizePath(`${window.location.pathname}${window.location.search}`));
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
+
+  // Automatically restore active HttpOnly session across page reloads until user logs out
+  useEffect(() => {
+    if (isStandalonePortal) {
+      setSessionRestoring(false);
+      return;
+    }
+    let cancelled = false;
+    async function restoreSession() {
+      try {
+        const res = await apiFetch('/v1/auth/session');
+        if (!res.ok) {
+          setAuthToken(null);
+          return;
+        }
+        const data = await res.json();
+        if (cancelled) return;
+        if (data?.authenticated && data?.token && data?.snapshot) {
+          setAuthToken(data.token);
+          setSnapshot(data.snapshot);
+          setIsAuthenticated(true);
+        } else {
+          setAuthToken(null);
+        }
+      } catch {
+        // Stay on auth page if session check fails
+      } finally {
+        if (!cancelled) setSessionRestoring(false);
+      }
+    }
+    restoreSession();
+    return () => {
+      cancelled = true;
+    };
+  }, [isStandalonePortal]);
 
   // Load standalone Developer/Admin portal snapshot when accessed directly by URL
   useEffect(() => {
@@ -189,10 +270,22 @@ export function App() {
     async function loadPortalSnapshot() {
       try {
         setLoading(true);
-        const res = await fetch('/v1/platform/snapshot');
-        if (!res.ok) throw new Error('Unable to load portal right now.');
+        const res = await apiFetch('/v1/auth/session');
+        if (!res.ok) {
+          setAuthToken(null);
+          throw new Error('Unable to load portal right now.');
+        }
         const data = await res.json();
-        if (!cancelled) setSnapshot(data);
+        if (cancelled) return;
+        if (data?.authenticated && data?.token && data?.snapshot) {
+          setAuthToken(data.token);
+          setSnapshot(data.snapshot);
+          setIsAuthenticated(true);
+        } else {
+          setAuthToken(null);
+          setIsAuthenticated(false);
+          setSnapshot(null);
+        }
       } catch (err: any) {
         if (!cancelled) setError(err.message);
       } finally {
@@ -206,18 +299,42 @@ export function App() {
   }, [isStandalonePortal]);
 
   // Enforce strict Personal vs Business dashboard isolation whenever authenticated
+  // (allow public hosted /pay/:slug and /checkout/:id pages to open directly on the app domain)
   useEffect(() => {
-    if (isStandalonePortal || !isAuthenticated || !snapshot) return;
+    if (isStandalonePortal || hostedRoute || !isAuthenticated || !snapshot) return;
     const expectedPrefix = snapshot.user.accountType === 'BUSINESS' ? '/business' : '/personal';
     if (!currentPath.startsWith(expectedPrefix)) {
       window.history.replaceState({}, '', expectedPrefix);
       setCurrentPath(expectedPrefix);
     }
-  }, [isStandalonePortal, isAuthenticated, snapshot, currentPath]);
+  }, [isStandalonePortal, hostedRoute, isAuthenticated, snapshot, currentPath]);
+
+  // Track last visited workspace route so "Back to Business" always returns cleanly
+  useEffect(() => {
+    if (!hostedRoute && (currentPath.startsWith('/business') || currentPath.startsWith('/personal'))) {
+      try {
+        window.sessionStorage?.setItem('looma_last_workspace_path', currentPath);
+      } catch {
+        // Ignore storage errors
+      }
+    }
+  }, [currentPath, hostedRoute]);
+
+  async function refreshAuthenticatedSnapshot() {
+    try {
+      const res = await apiFetch('/v1/platform/snapshot');
+      if (res.ok) {
+        const data = await res.json();
+        setSnapshot(data);
+      }
+    } catch {
+      // Non-blocking background sync
+    }
+  }
 
   function navigateTo(path: string) {
     const target = normalizePath(path);
-    if (!isStandalonePortal && isAuthenticated && snapshot) {
+    if (!isPublicHostedPath(target) && !isStandalonePortal && isAuthenticated && snapshot) {
       const expectedPrefix = snapshot.user.accountType === 'BUSINESS' ? '/business' : '/personal';
       if (!target.startsWith(expectedPrefix)) {
         window.history.pushState({}, '', expectedPrefix);
@@ -253,6 +370,11 @@ export function App() {
     setSnapshot(null);
     setIsAuthenticated(false);
     setMobileMenuOpen(false);
+    try {
+      window.sessionStorage?.removeItem('looma_last_workspace_path');
+    } catch {
+      // Ignore storage errors
+    }
     window.history.pushState({}, '', '/auth');
     setCurrentPath('/auth');
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -275,8 +397,99 @@ export function App() {
     }
   }
 
-  // Shared Authentication Page for all unauthenticated Personal & Business users
-  if (!isStandalonePortal && (!isAuthenticated || !snapshot)) {
+  // Public Hosted Checkout (/checkout/:id) & Reusable Payment Link (/pay/:slug)
+  if (hostedRoute) {
+    const savedLastPath = (() => {
+      try {
+        return window.sessionStorage?.getItem('looma_last_workspace_path') || null;
+      } catch {
+        return null;
+      }
+    })();
+
+    const returnPath =
+      isAuthenticated && snapshot
+        ? snapshot.user.accountType === 'BUSINESS'
+          ? hostedRoute.mode === 'oauth-authorize'
+            ? '/business/api-keys'
+            : hostedRoute.mode === 'checkout'
+            ? '/business/checkout'
+            : '/business/payment-links'
+          : hostedRoute.mode === 'checkout'
+          ? '/personal/accounts'
+          : '/personal/receive'
+        : savedLastPath || (hostedRoute.mode === 'checkout' ? '/business/checkout' : '/auth');
+
+    const handleHostedBack = () => {
+      if (isAuthenticated) {
+        refreshAuthenticatedSnapshot();
+      }
+      window.history.pushState({}, '', returnPath);
+      setCurrentPath(returnPath);
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    };
+
+    if (hostedRoute.mode === 'oauth-authorize') {
+      return (
+        <OAuthAuthorizePage
+          snapshot={snapshot}
+          isAuthenticated={isAuthenticated}
+          sessionRestoring={sessionRestoring}
+          onAuthenticatedPreserveRoute={(params) => {
+            setAuthToken(params.token);
+            setSnapshot(params.snapshot);
+            setIsAuthenticated(true);
+            setError(null);
+          }}
+          onSnapshotUpdated={setSnapshot}
+          onSignOutPreserveRoute={async () => {
+            try {
+              await apiFetch('/v1/auth/logout', { method: 'POST' });
+            } catch {
+              // Best-effort revocation
+            }
+            setAuthToken(null);
+            setSnapshot(null);
+            setIsAuthenticated(false);
+          }}
+          onBack={handleHostedBack}
+        />
+      );
+    }
+
+    if (hostedRoute.mode === 'payment-link') {
+      return (
+        <PaymentLinkPage
+          slug={hostedRoute.identifier}
+          isAuthenticated={isAuthenticated}
+          userAccountType={snapshot?.user.accountType}
+          onPaymentCompleted={refreshAuthenticatedSnapshot}
+          onBack={handleHostedBack}
+        />
+      );
+    }
+
+    return (
+      <HostedCheckoutPage
+        checkoutId={hostedRoute.identifier}
+        isAuthenticated={isAuthenticated}
+        userAccountType={snapshot?.user.accountType}
+        onPaymentCompleted={refreshAuthenticatedSnapshot}
+        onBack={handleHostedBack}
+      />
+    );
+  }
+
+  if (!isStandalonePortal && sessionRestoring) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
+        <div className="text-sm font-medium text-slate-500">Restoring your session...</div>
+      </div>
+    );
+  }
+
+  // Shared Authentication Page for all unauthenticated users
+  if (!isAuthenticated || !snapshot) {
     return (
       <AuthPage
         initialMode={currentPath === '/signup' ? 'signup' : 'signin'}

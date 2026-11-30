@@ -16,7 +16,7 @@ export const AdminWorkspace: React.FC<AdminProps> = ({
   onSwitchUser,
 }) => {
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
-  const [kycNotes, setKycNotes] = useState('Verified government ID and tax record.');
+  const [kycNotes, setKycNotes] = useState('');
   const [selectedEntryId, setSelectedEntryId] = useState<string | null>(
     snapshot.journalEntries[0]?.id || null
   );
@@ -32,26 +32,8 @@ export const AdminWorkspace: React.FC<AdminProps> = ({
         </div>
         <h1 className="text-2xl font-bold text-slate-900">Sign in with an Admin Officer Profile</h1>
         <p className="text-sm text-slate-600 leading-relaxed">
-          {snapshot.user.fullName} does not have administrative permissions. Switch to an authorized officer profile below.
+          {snapshot.user.fullName} does not have administrative permissions. Sign in with an authorized administrator account to access this console.
         </p>
-        {onSwitchUser && (
-          <div className="flex flex-col sm:flex-row gap-3 pt-2">
-            <button
-              type="button"
-              onClick={() => onSwitchUser('usr_kwame_mensah_01')}
-              className="px-4 py-2.5 min-h-[44px] text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl"
-            >
-              Sign in as Kwame Mensah (Super Auditor)
-            </button>
-            <button
-              type="button"
-              onClick={() => onSwitchUser('usr_ama_osei_02')}
-              className="px-4 py-2.5 min-h-[44px] text-sm font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl"
-            >
-              Sign in as Ama Osei (Finance Admin)
-            </button>
-          </div>
-        )}
       </div>
     );
   }

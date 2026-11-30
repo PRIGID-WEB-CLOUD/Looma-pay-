@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { PlatformSnapshot } from '../types';
+import { apiFetch } from '../utils/api';
 import { CheckCircle2, AlertCircle, Send, Play, Ban } from 'lucide-react';
 
 interface DeveloperProps {
@@ -37,6 +38,62 @@ const OPENAPI_ENDPOINTS = [
     scope: 'docs:read',
     summary: 'Fetch OpenAPI 3.1.0 schema specification',
     tryable: true,
+  },
+  {
+    method: 'POST',
+    path: '/api/payments/initialize',
+    scope: 'secret_key:bearer',
+    summary: 'Initialize a hosted payment and return { checkoutUrl, reference }',
+    tryable: false,
+  },
+  {
+    method: 'GET',
+    path: '/checkout/{reference}',
+    scope: 'public:hosted_checkout',
+    summary: 'Hosted checkout page redirecting buyer back to callbackUrl?reference=...',
+    tryable: false,
+  },
+  {
+    method: 'GET',
+    path: '/api/payments/verify/{reference}',
+    scope: 'secret_key:bearer',
+    summary: 'Verify authoritative payment status (paid, pending, failed, refunded) and transactionId',
+    tryable: false,
+  },
+  {
+    method: 'POST',
+    path: '/api/payments/refund',
+    scope: 'secret_key|oauth:refunds:write',
+    summary: 'Issue seller refund with double-entry ledger reversal and signed webhook',
+    tryable: false,
+  },
+  {
+    method: 'GET',
+    path: '/oauth/authorize',
+    scope: 'oauth2:connect_consent',
+    summary: 'Stripe Connect-style merchant OAuth 2.0 consent page with PKCE S256 support',
+    tryable: false,
+  },
+  {
+    method: 'POST',
+    path: '/oauth/token',
+    scope: 'secret_key+oauth2:code_exchange',
+    summary: 'Exchange authorization_code using your default Business Secret API Key to receive the merchant Connect ID (lp_acct_*)',
+    tryable: false,
+  },
+  {
+    method: 'GET',
+    path: '/api/connect/account',
+    scope: 'secret_key+Looma-Account',
+    summary: 'Retrieve connected merchant Connect ID (lp_acct_*), KYB status, currencies, and granted scopes using default Secret Key + Looma-Account header',
+    tryable: false,
+  },
+  {
+    method: 'POST',
+    path: '/oauth/deauthorize',
+    scope: 'secret_key',
+    summary: 'Disconnect a merchant Connect ID (lp_acct_*) from your Connect platform using your default Secret API Key',
+    tryable: false,
   },
   {
     method: 'POST',
@@ -83,7 +140,7 @@ export const DeveloperWorkspace: React.FC<DeveloperProps> = ({
     'payment_intents:read',
     'webhooks:read',
   ]);
-  const [webhookUrl, setWebhookUrl] = useState('https://api.merchant.com/webhooks/looma');
+  const [webhookUrl, setWebhookUrl] = useState('');
   const [newlyGeneratedKey, setNewlyGeneratedKey] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [eventFilter, setEventFilter] = useState<string>('ALL');
@@ -97,7 +154,7 @@ export const DeveloperWorkspace: React.FC<DeveloperProps> = ({
       setFeedback({ type: 'error', message: 'Enter an application name.' });
       return;
     }
-    const res = await fetch('/v1/developers/apps', {
+    const res = await apiFetch('/v1/developers/apps', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name: appName, description: appDesc }),
@@ -115,7 +172,7 @@ export const DeveloperWorkspace: React.FC<DeveloperProps> = ({
   }
 
   async function handleToggleApp(appId: string) {
-    const res = await fetch(`/v1/developers/apps/${appId}/toggle`, { method: 'POST' });
+    const res = await apiFetch(`/v1/developers/apps/${appId}/toggle`, { method: 'POST' });
     const data = await res.json();
     if (res.ok) {
       onRefreshSnapshot(data.snapshot);
@@ -125,7 +182,7 @@ export const DeveloperWorkspace: React.FC<DeveloperProps> = ({
 
   async function handleRollApiKey() {
     if (!selectedAppId) return;
-    const res = await fetch('/v1/developers/api-keys', {
+    const res = await apiFetch('/v1/developers/api-keys', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -145,7 +202,7 @@ export const DeveloperWorkspace: React.FC<DeveloperProps> = ({
   }
 
   async function handleRevokeApiKey(keyId: string) {
-    const res = await fetch(`/v1/developers/api-keys/${keyId}/revoke`, { method: 'POST' });
+    const res = await apiFetch(`/v1/developers/api-keys/${keyId}/revoke`, { method: 'POST' });
     const data = await res.json();
     if (res.ok) {
       onRefreshSnapshot(data.snapshot);
@@ -157,7 +214,7 @@ export const DeveloperWorkspace: React.FC<DeveloperProps> = ({
     e.preventDefault();
     setFeedback(null);
     if (!selectedAppId || !webhookUrl.trim()) return;
-    const res = await fetch('/v1/developers/webhooks', {
+    const res = await apiFetch('/v1/developers/webhooks', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -174,7 +231,7 @@ export const DeveloperWorkspace: React.FC<DeveloperProps> = ({
   }
 
   async function handleSendTestWebhook(endpointId: string) {
-    const res = await fetch(`/v1/developers/webhooks/${endpointId}/test`, {
+    const res = await apiFetch(`/v1/developers/webhooks/${endpointId}/test`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ eventType: 'payment.succeeded' }),
@@ -190,7 +247,7 @@ export const DeveloperWorkspace: React.FC<DeveloperProps> = ({
   }
 
   async function handleTrySandboxEndpoint(path: string) {
-    const res = await fetch(path);
+    const res = await apiFetch(path);
     const json = await res.json();
     setSandboxResponse({
       endpoint: `GET ${path} (HTTP ${res.status})`,

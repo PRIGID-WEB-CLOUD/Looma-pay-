@@ -1,0 +1,8 @@
+# LOOMA PAY — Cloudflare Workers Local Secrets (.dev.vars)
+# Copy to .dev.vars for local wrangler dev (never commit .dev.vars).
+# For production, configure via Cloudflare Dashboard or `npx wrangler secret put <KEY>`.
+
+DATABASE_URL=
+SESSION_SIGNING_SECRET=
+WEBHOOK_SIGNING_SECRET=
+PUBLIC_APP_URL=http://localhost:8787

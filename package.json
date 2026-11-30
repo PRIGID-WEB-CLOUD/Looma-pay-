@@ -8,12 +8,14 @@
     "build": "vite build",
     "start": "node --import tsx server.ts",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/core/**/*.test.ts"
+    "test": "tsx --test src/core/**/*.test.ts",
+    "db:reset": "tsx scripts/reset-db.ts"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
@@ -21,6 +23,7 @@
     "drizzle-orm": "^0.45.4",
     "express": "^5.3.0",
     "lucide-react": "^1.83.0",
+    "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tailwind-merge": "^3.7.1",

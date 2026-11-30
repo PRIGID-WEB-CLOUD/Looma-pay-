@@ -1,0 +1,32 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "looma-pay",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-04-01",
+  "compatibility_flags": [
+    "nodejs_compat",
+    "nodejs_compat_populate_process_env"
+  ],
+  "vars": {
+    "APP_ENV": "production"
+  },
+  "assets": {
+    "directory": "dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": [
+      "/v1/*",
+      "/api/*",
+      "/oauth/token",
+      "/oauth/deauthorize",
+      "/oauth/revoke"
+    ]
+  }
+  // To connect PostgreSQL via Cloudflare Hyperdrive, uncomment and add your Hyperdrive ID:
+  // "hyperdrive": [
+  //   {
+  //     "binding": "HYPERDRIVE",
+  //     "id": "YOUR_HYPERDRIVE_CONFIG_ID"
+  //   }
+  // ]
+}
