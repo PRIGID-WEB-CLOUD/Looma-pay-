@@ -1,0 +1,51 @@
+{
+  "country": "TZ",
+  "banks": [
+    {
+      "name": "Absa Bank Tanzania Limited",
+      "code": "BARCTZTZ",
+      "slug": "absa-bank-tanzania",
+      "brand_slug": "absa",
+      "short_name": "Absa",
+      "website": "https://www.absa.co.tz",
+      "type": "commercial",
+      "aliases": ["absa tanzania", "barclays tanzania"]
+    },
+    {
+      "name": "CRDB Bank PLC",
+      "code": "CORUTZTZ",
+      "slug": "crdb-bank-tanzania",
+      "short_name": "CRDB",
+      "website": "https://www.crdbbank.co.tz",
+      "type": "commercial",
+      "aliases": ["crdb", "crdb bank"]
+    },
+    {
+      "name": "National Bank of Commerce",
+      "code": "NLCBTZTX",
+      "slug": "nbc-tanzania",
+      "short_name": "NBC",
+      "website": "https://www.nbc.co.tz",
+      "type": "commercial",
+      "aliases": ["nbc", "nbc tanzania"]
+    },
+    {
+      "name": "NMB Bank PLC",
+      "code": "NMIBTZTZ",
+      "slug": "nmb-bank-tanzania",
+      "short_name": "NMB",
+      "website": "https://www.nmbbank.co.tz",
+      "type": "commercial",
+      "aliases": ["nmb", "national microfinance bank"]
+    },
+    {
+      "name": "Stanbic Bank Tanzania Limited",
+      "code": "SBICTZTX",
+      "slug": "stanbic-bank-tanzania",
+      "short_name": "Stanbic",
+      "website": "https://www.stanbicbank.co.tz",
+      "type": "commercial",
+      "aliases": ["stanbic tanzania", "standard bank tanzania"]
+    }
+  ]
+}

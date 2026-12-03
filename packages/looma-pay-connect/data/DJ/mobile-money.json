@@ -1,0 +1,67 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "DJ",
+  "country_name": "Djibouti",
+  "currencies": [
+    "DJF"
+  ],
+  "mobile_money_available": true,
+  "research_status": "verified",
+  "last_verified_at": "2026-12-02",
+  "providers": [
+    {
+      "id": "dj-d-money",
+      "name": "D-Money",
+      "brand": "Djibouti Telecom",
+      "operator": "Djibouti Telecom",
+      "country": "DJ",
+      "country_name": "Djibouti",
+      "category": "mobile_money",
+      "currency": "DJF",
+      "website": "https://www.d-money.dj",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://www.d-money.dj",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      }
+    },
+    {
+      "id": "dj-waafi",
+      "name": "Waafi",
+      "brand": "Waafi",
+      "operator": "Salaam African Bank / Waafi",
+      "country": "DJ",
+      "country_name": "Djibouti",
+      "category": "digital_wallet",
+      "currency": "DJF",
+      "website": "https://waafi.com",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://waafi.com",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      }
+    }
+  ]
+}

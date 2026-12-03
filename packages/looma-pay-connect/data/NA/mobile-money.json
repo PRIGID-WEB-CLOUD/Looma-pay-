@@ -1,0 +1,42 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "NA",
+  "country_name": "Namibia",
+  "currencies": [
+    "NAD",
+    "ZAR"
+  ],
+  "mobile_money_available": true,
+  "research_status": "partial",
+  "last_verified_at": "2026-12-02",
+  "providers": [
+    {
+      "id": "na-mtc-maris",
+      "name": "MTC Maris",
+      "brand": "MTC",
+      "operator": "MTC Namibia (Windhoek General Administrators)",
+      "country": "NA",
+      "country_name": "Namibia",
+      "category": "mobile_money",
+      "currency": "NAD",
+      "website": "https://www.mtc.com.na",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://www.mtc.com.na",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "notes": "Telecom-backed mobile money wallet operating under Bank of Namibia oversight."
+    }
+  ]
+}

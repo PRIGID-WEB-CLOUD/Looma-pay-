@@ -1,0 +1,121 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "NE",
+  "country_name": "Niger",
+  "currencies": [
+    "XOF"
+  ],
+  "mobile_money_available": true,
+  "research_status": "verified",
+  "last_verified_at": "2026-12-02",
+  "providers": [
+    {
+      "id": "ne-zamani-cash",
+      "name": "Zamani Cash",
+      "brand": "Zamani",
+      "operator": "Zamani Telecom Niger",
+      "country": "NE",
+      "country_name": "Niger",
+      "category": "mobile_money",
+      "currency": "XOF",
+      "website": "https://www.zamanitelecom.com",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://www.zamanitelecom.com",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "msisdn_prefixes": [
+        "90",
+        "91",
+        "92",
+        "93"
+      ]
+    },
+    {
+      "id": "ne-airtel-money",
+      "name": "Airtel Money",
+      "brand": "Airtel",
+      "operator": "Airtel Niger",
+      "country": "NE",
+      "country_name": "Niger",
+      "category": "mobile_money",
+      "currency": "XOF",
+      "website": "https://www.airtel.ne",
+      "api_documentation_url": "https://developers.airtel.africa",
+      "integration_status": "connector_built",
+      "supported_operations": [
+        "collect",
+        "disburse",
+        "balance_inquiry",
+        "transaction_status",
+        "refund"
+      ],
+      "capabilities": {
+        "collect": true,
+        "disburse": true,
+        "balance_inquiry": true,
+        "transaction_status": true,
+        "refund": true
+      },
+      "verification": {
+        "source_url": "https://developers.airtel.africa",
+        "source_type": "official_api_docs",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "msisdn_prefixes": [
+        "80",
+        "81",
+        "88",
+        "89",
+        "98",
+        "99"
+      ]
+    },
+    {
+      "id": "ne-moov-money",
+      "name": "Moov Money",
+      "brand": "Moov",
+      "operator": "Moov Africa Niger",
+      "country": "NE",
+      "country_name": "Niger",
+      "category": "mobile_money",
+      "currency": "XOF",
+      "website": null,
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": null,
+        "source_type": null,
+        "last_verified_at": null,
+        "confidence": "medium"
+      },
+      "notes": "Operated by Moov Africa Niger.",
+      "msisdn_prefixes": [
+        "94",
+        "95",
+        "96",
+        "97"
+      ]
+    }
+  ]
+}

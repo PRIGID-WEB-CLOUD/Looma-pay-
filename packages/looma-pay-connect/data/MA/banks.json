@@ -1,0 +1,31 @@
+{
+  "$schema": "../../schema/banks-file.schema.json",
+  "country": "MA",
+  "banks": [
+    {
+      "name": "Attijariwafa Bank",
+      "code": "BCMAMAMC",
+      "slug": "attijariwafa-bank",
+      "short_name": "Attijariwafa",
+      "type": "commercial"
+    },
+    {
+      "name": "Banque Centrale Populaire",
+      "code": "BOCAMAMC",
+      "slug": "banque-centrale-populaire",
+      "short_name": "BCP",
+      "type": "commercial",
+      "aliases": [
+        "BCP",
+        "Banque Populaire"
+      ]
+    },
+    {
+      "name": "Societe Generale Maroc",
+      "code": "SGMBMAMC",
+      "slug": "societe-generale-maroc",
+      "short_name": "SG Maroc",
+      "type": "commercial"
+    }
+  ]
+}

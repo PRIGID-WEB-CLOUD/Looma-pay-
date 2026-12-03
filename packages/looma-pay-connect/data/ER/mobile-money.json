@@ -1,0 +1,13 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "ER",
+  "country_name": "Eritrea",
+  "currencies": [
+    "ERN"
+  ],
+  "mobile_money_available": false,
+  "research_status": "requires_further_research",
+  "last_verified_at": "2026-12-02",
+  "notes": "Strictly state-controlled financial and telecommunications sector (EriTel). No open commercial mobile-money operator has been verified.",
+  "providers": []
+}

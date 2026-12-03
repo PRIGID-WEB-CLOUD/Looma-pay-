@@ -1,0 +1,49 @@
+{
+  "$schema": "../../schema/banks-file.schema.json",
+  "country": "BI",
+  "banks": [
+    {
+      "name": "Banque Commerciale du Burundi",
+      "code": "BCBUBIBI",
+      "slug": "banque-commerciale-du-burundi",
+      "short_name": "BANCOBU",
+      "type": "commercial",
+      "aliases": [
+        "BANCOBU"
+      ]
+    },
+    {
+      "name": "Banque de Credit de Bujumbura",
+      "code": "BCRBBIBI",
+      "slug": "banque-de-credit-de-bujumbura",
+      "short_name": "BCB",
+      "type": "commercial",
+      "aliases": [
+        "BCB"
+      ]
+    },
+    {
+      "name": "CRDB Bank Burundi",
+      "code": "CORUBIBU",
+      "slug": "crdb-bank-burundi",
+      "short_name": "CRDB Burundi",
+      "type": "commercial"
+    },
+    {
+      "name": "Ecobank Burundi",
+      "code": "ECOCBIBI",
+      "slug": "ecobank-burundi",
+      "short_name": "Ecobank",
+      "brand_slug": "ecobank",
+      "type": "commercial"
+    },
+    {
+      "name": "KCB Bank Burundi",
+      "code": "KCBLBIBI",
+      "slug": "kcb-bank-burundi",
+      "short_name": "KCB",
+      "brand_slug": "kcb",
+      "type": "commercial"
+    }
+  ]
+}

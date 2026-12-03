@@ -1,0 +1,105 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "EG",
+  "country_name": "Egypt",
+  "currencies": [
+    "EGP"
+  ],
+  "mobile_money_available": true,
+  "research_status": "verified",
+  "last_verified_at": "2026-12-02",
+  "providers": [
+    {
+      "id": "eg-vodafone-cash",
+      "name": "Vodafone Cash",
+      "brand": "Vodafone",
+      "operator": "Vodafone Egypt",
+      "country": "EG",
+      "country_name": "Egypt",
+      "category": "mobile_money",
+      "currency": "EGP",
+      "website": "https://web.vodafone.com.eg",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://web.vodafone.com.eg",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "high"
+      },
+      "msisdn_prefixes": [
+        "10"
+      ]
+    },
+    {
+      "id": "eg-orange-cash",
+      "name": "Orange Cash",
+      "brand": "Orange",
+      "operator": "Orange Egypt",
+      "country": "EG",
+      "country_name": "Egypt",
+      "category": "mobile_money",
+      "currency": "EGP",
+      "website": "https://www.orange.eg",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://www.orange.eg",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "notes": "Accessible via Orange Egypt and the Max it app.",
+      "msisdn_prefixes": [
+        "12"
+      ]
+    },
+    {
+      "id": "eg-eand-money",
+      "name": "e& money",
+      "brand": "e&",
+      "operator": "e& Egypt",
+      "country": "EG",
+      "country_name": "Egypt",
+      "category": "mobile_money",
+      "currency": "EGP",
+      "website": null,
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": null,
+        "source_type": null,
+        "last_verified_at": null,
+        "confidence": "medium"
+      },
+      "notes": "Formerly Etisalat Cash; operated by e& Egypt.",
+      "msisdn_prefixes": [
+        "11"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "$schema": "../../schema/banks-file.schema.json",
+  "country": "TD",
+  "banks": [
+    {
+      "name": "Ecobank Tchad",
+      "code": "ECOCTDND",
+      "slug": "ecobank-tchad",
+      "short_name": "Ecobank",
+      "brand_slug": "ecobank",
+      "type": "commercial"
+    },
+    {
+      "name": "Societe Generale Tchad",
+      "code": "SGCTTDND",
+      "slug": "societe-generale-tchad",
+      "short_name": "SG Tchad",
+      "type": "commercial"
+    },
+    {
+      "name": "Commercial Bank Tchad",
+      "code": "CBITTDND",
+      "slug": "commercial-bank-tchad",
+      "short_name": "CBT",
+      "type": "commercial",
+      "aliases": [
+        "CBT"
+      ]
+    },
+    {
+      "name": "Orabank Tchad",
+      "code": "ORABTDND",
+      "slug": "orabank-tchad",
+      "short_name": "Orabank",
+      "type": "commercial"
+    }
+  ]
+}

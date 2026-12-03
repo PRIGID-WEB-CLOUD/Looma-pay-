@@ -1,0 +1,19 @@
+{
+  "country": "SN",
+  "country_name": "Senegal",
+  "currency": "XOF",
+  "currencies": [
+    "XOF"
+  ],
+  "central_bank": "Central Bank of West African States (BCEAO)",
+  "last_updated": "2026-09-13",
+  "banks_available": true,
+  "mobile_money": {
+    "available": true,
+    "provider_count": 4,
+    "verified_provider_count": 4,
+    "last_verified_at": "2026-12-02",
+    "research_status": "verified"
+  },
+  "calling_code": "+221"
+}

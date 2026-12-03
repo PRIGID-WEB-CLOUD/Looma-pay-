@@ -1,0 +1,22 @@
+{
+  "$schema": "../../schema/banks-file.schema.json",
+  "country": "SS",
+  "banks": [
+    {
+      "name": "KCB Bank South Sudan",
+      "code": "KCBLSSJB",
+      "slug": "kcb-bank-south-sudan",
+      "short_name": "KCB South Sudan",
+      "brand_slug": "kcb",
+      "type": "commercial"
+    },
+    {
+      "name": "Equity Bank South Sudan",
+      "code": "EQBLSSJB",
+      "slug": "equity-bank-south-sudan",
+      "short_name": "Equity South Sudan",
+      "brand_slug": "equity-bank",
+      "type": "commercial"
+    }
+  ]
+}

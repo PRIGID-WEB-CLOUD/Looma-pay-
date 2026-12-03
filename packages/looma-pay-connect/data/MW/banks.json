@@ -1,0 +1,32 @@
+{
+  "$schema": "../../schema/banks-file.schema.json",
+  "country": "MW",
+  "banks": [
+    {
+      "name": "National Bank of Malawi",
+      "code": "NBMAMWMW",
+      "slug": "national-bank-of-malawi",
+      "short_name": "NBM",
+      "type": "commercial",
+      "aliases": [
+        "NBM"
+      ]
+    },
+    {
+      "name": "Standard Bank Malawi",
+      "code": "SBICMWMX",
+      "slug": "standard-bank-malawi",
+      "short_name": "Standard Bank",
+      "brand_slug": "standard-bank",
+      "type": "commercial"
+    },
+    {
+      "name": "Ecobank Malawi",
+      "code": "ECOCMWMW",
+      "slug": "ecobank-malawi",
+      "short_name": "Ecobank",
+      "brand_slug": "ecobank",
+      "type": "commercial"
+    }
+  ]
+}

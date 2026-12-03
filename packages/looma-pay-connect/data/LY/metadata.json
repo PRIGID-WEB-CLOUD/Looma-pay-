@@ -1,0 +1,19 @@
+{
+  "country": "LY",
+  "country_name": "Libya",
+  "currency": "LYD",
+  "currencies": [
+    "LYD"
+  ],
+  "central_bank": "Central Bank of Libya",
+  "last_updated": "2026-12-02",
+  "banks_available": true,
+  "mobile_money": {
+    "available": true,
+    "provider_count": 1,
+    "verified_provider_count": 1,
+    "last_verified_at": "2026-12-02",
+    "research_status": "partial"
+  },
+  "calling_code": "+218"
+}

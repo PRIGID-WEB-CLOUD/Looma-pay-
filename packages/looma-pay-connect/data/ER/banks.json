@@ -1,0 +1,23 @@
+{
+  "$schema": "../../schema/banks-file.schema.json",
+  "country": "ER",
+  "banks": [
+    {
+      "name": "Commercial Bank of Eritrea",
+      "code": "CBERERAI",
+      "slug": "commercial-bank-of-eritrea",
+      "short_name": "CBE Eritrea",
+      "type": "commercial"
+    },
+    {
+      "name": "Housing and Commerce Bank of Eritrea",
+      "code": "HCBEERAI",
+      "slug": "housing-and-commerce-bank-of-eritrea",
+      "short_name": "HCBE",
+      "type": "commercial",
+      "aliases": [
+        "HCBE"
+      ]
+    }
+  ]
+}

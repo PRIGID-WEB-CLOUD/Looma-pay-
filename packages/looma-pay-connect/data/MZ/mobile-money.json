@@ -1,0 +1,138 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "MZ",
+  "country_name": "Mozambique",
+  "currencies": [
+    "MZN"
+  ],
+  "mobile_money_available": true,
+  "research_status": "verified",
+  "last_verified_at": "2026-12-02",
+  "providers": [
+    {
+      "id": "mz-mpesa",
+      "name": "M-Pesa",
+      "brand": "M-Pesa",
+      "operator": "Vodacom Mozambique",
+      "country": "MZ",
+      "country_name": "Mozambique",
+      "category": "mobile_money",
+      "currency": "MZN",
+      "website": "https://www.vm.co.mz",
+      "api_documentation_url": "https://openapiportal.m-pesa.com",
+      "integration_status": "api_available",
+      "supported_operations": [
+        "collect",
+        "disburse",
+        "transaction_status",
+        "refund"
+      ],
+      "capabilities": {
+        "collect": true,
+        "disburse": true,
+        "balance_inquiry": null,
+        "transaction_status": true,
+        "refund": true
+      },
+      "verification": {
+        "source_url": "https://openapiportal.m-pesa.com",
+        "source_type": "official_api_docs",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "msisdn_prefixes": [
+        "84",
+        "85"
+      ]
+    },
+    {
+      "id": "mz-emola",
+      "name": "e-Mola",
+      "brand": "Movitel",
+      "operator": "Movitel Mozambique",
+      "country": "MZ",
+      "country_name": "Mozambique",
+      "category": "mobile_money",
+      "currency": "MZN",
+      "website": "https://www.movitel.co.mz",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://www.movitel.co.mz",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "msisdn_prefixes": [
+        "86",
+        "87"
+      ]
+    },
+    {
+      "id": "mz-mkesh",
+      "name": "mKesh",
+      "brand": "Tmcel",
+      "operator": "Carteira Móvel (Tmcel)",
+      "country": "MZ",
+      "country_name": "Mozambique",
+      "category": "mobile_money",
+      "currency": "MZN",
+      "website": "https://www.tmcel.mz",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://www.tmcel.mz",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "msisdn_prefixes": [
+        "82",
+        "83"
+      ]
+    },
+    {
+      "id": "mz-zeepay",
+      "name": "Zeepay",
+      "brand": "Zeepay",
+      "operator": "Zeepay Mozambique",
+      "country": "MZ",
+      "country_name": "Mozambique",
+      "category": "payment_service",
+      "currency": "MZN",
+      "website": "https://www.myzeepay.com",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://www.myzeepay.com",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      }
+    }
+  ]
+}

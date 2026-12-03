@@ -1,0 +1,19 @@
+{
+  "country": "MZ",
+  "country_name": "Mozambique",
+  "currency": "MZN",
+  "currencies": [
+    "MZN"
+  ],
+  "central_bank": "Bank of Mozambique",
+  "last_updated": "2026-12-02",
+  "banks_available": true,
+  "mobile_money": {
+    "available": true,
+    "provider_count": 4,
+    "verified_provider_count": 4,
+    "last_verified_at": "2026-12-02",
+    "research_status": "verified"
+  },
+  "calling_code": "+258"
+}

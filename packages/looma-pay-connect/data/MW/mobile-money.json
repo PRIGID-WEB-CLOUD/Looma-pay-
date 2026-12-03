@@ -1,0 +1,80 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "MW",
+  "country_name": "Malawi",
+  "currencies": [
+    "MWK"
+  ],
+  "mobile_money_available": true,
+  "research_status": "verified",
+  "last_verified_at": "2026-12-02",
+  "providers": [
+    {
+      "id": "mw-airtel-money",
+      "name": "Airtel Money",
+      "brand": "Airtel",
+      "operator": "Airtel Malawi",
+      "country": "MW",
+      "country_name": "Malawi",
+      "category": "mobile_money",
+      "currency": "MWK",
+      "website": "https://www.airtel.mw",
+      "api_documentation_url": "https://developers.airtel.africa",
+      "integration_status": "connector_built",
+      "supported_operations": [
+        "collect",
+        "disburse",
+        "balance_inquiry",
+        "transaction_status",
+        "refund"
+      ],
+      "capabilities": {
+        "collect": true,
+        "disburse": true,
+        "balance_inquiry": true,
+        "transaction_status": true,
+        "refund": true
+      },
+      "verification": {
+        "source_url": "https://developers.airtel.africa",
+        "source_type": "official_api_docs",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "msisdn_prefixes": [
+        "98",
+        "99"
+      ]
+    },
+    {
+      "id": "mw-tnm-mpamba",
+      "name": "TNM Mpamba",
+      "brand": "TNM",
+      "operator": "Telekom Networks Malawi (TNM)",
+      "country": "MW",
+      "country_name": "Malawi",
+      "category": "mobile_money",
+      "currency": "MWK",
+      "website": "https://www.tnm.co.mw",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://www.tnm.co.mw",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "msisdn_prefixes": [
+        "88"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "$schema": "../../schema/banks-file.schema.json",
+  "country": "ST",
+  "banks": [
+    {
+      "name": "Banco Internacional de Sao Tome e Principe",
+      "code": "INOISTST",
+      "slug": "bistp-sao-tome",
+      "short_name": "BISTP",
+      "type": "commercial",
+      "aliases": [
+        "BISTP"
+      ]
+    },
+    {
+      "name": "Ecobank Sao Tome e Principe",
+      "code": "ECOCSTST",
+      "slug": "ecobank-sao-tome",
+      "short_name": "Ecobank",
+      "brand_slug": "ecobank",
+      "type": "commercial"
+    },
+    {
+      "name": "BGFIBank Sao Tome e Principe",
+      "code": "BGFISTST",
+      "slug": "bgfibank-sao-tome",
+      "short_name": "BGFIBank",
+      "type": "commercial"
+    }
+  ]
+}

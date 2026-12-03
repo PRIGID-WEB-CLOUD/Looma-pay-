@@ -1,0 +1,54 @@
+{
+  "$schema": "../../schema/banks-file.schema.json",
+  "country": "CM",
+  "banks": [
+    {
+      "name": "Afriland First Bank",
+      "code": "CCEICMCX",
+      "slug": "afriland-first-bank-cameroon",
+      "short_name": "Afriland First Bank",
+      "type": "commercial"
+    },
+    {
+      "name": "Societe Generale Cameroun",
+      "code": "SGCMCMCX",
+      "slug": "societe-generale-cameroun",
+      "short_name": "SG Cameroun",
+      "type": "commercial"
+    },
+    {
+      "name": "Ecobank Cameroun",
+      "code": "ECOCCMCX",
+      "slug": "ecobank-cameroun",
+      "short_name": "Ecobank",
+      "brand_slug": "ecobank",
+      "type": "commercial"
+    },
+    {
+      "name": "Commercial Bank-Cameroun",
+      "code": "CBCDCMCZ",
+      "slug": "commercial-bank-cameroun",
+      "short_name": "CBC",
+      "type": "commercial",
+      "aliases": [
+        "CBC"
+      ]
+    },
+    {
+      "name": "United Bank for Africa Cameroon",
+      "code": "UNAFCMCX",
+      "slug": "uba-cameroon",
+      "short_name": "UBA Cameroon",
+      "brand_slug": "uba",
+      "type": "commercial"
+    },
+    {
+      "name": "Access Bank Cameroon",
+      "code": "ABNGCMCX",
+      "slug": "access-bank-cameroon",
+      "short_name": "Access Bank",
+      "brand_slug": "access-bank",
+      "type": "commercial"
+    }
+  ]
+}

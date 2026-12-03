@@ -1,0 +1,19 @@
+{
+  "country": "KE",
+  "country_name": "Kenya",
+  "currency": "KES",
+  "currencies": [
+    "KES"
+  ],
+  "central_bank": "Central Bank of Kenya",
+  "last_updated": "2026-06-05",
+  "banks_available": true,
+  "mobile_money": {
+    "available": true,
+    "provider_count": 2,
+    "verified_provider_count": 2,
+    "last_verified_at": "2026-12-02",
+    "research_status": "verified"
+  },
+  "calling_code": "+254"
+}

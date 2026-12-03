@@ -1,0 +1,120 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "KE",
+  "country_name": "Kenya",
+  "currencies": [
+    "KES"
+  ],
+  "mobile_money_available": true,
+  "research_status": "verified",
+  "last_verified_at": "2026-12-02",
+  "providers": [
+    {
+      "id": "ke-mpesa",
+      "name": "M-Pesa",
+      "brand": "M-Pesa",
+      "operator": "Safaricom PLC",
+      "country": "KE",
+      "country_name": "Kenya",
+      "category": "mobile_money",
+      "currency": "KES",
+      "website": "https://www.safaricom.co.ke",
+      "api_documentation_url": "https://developer.safaricom.co.ke",
+      "integration_status": "connector_built",
+      "supported_operations": [
+        "collect",
+        "disburse",
+        "balance_inquiry",
+        "transaction_status",
+        "refund"
+      ],
+      "capabilities": {
+        "collect": true,
+        "disburse": true,
+        "balance_inquiry": true,
+        "transaction_status": true,
+        "refund": true
+      },
+      "verification": {
+        "source_url": "https://developer.safaricom.co.ke",
+        "source_type": "official_api_docs",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "msisdn_prefixes": [
+        "70",
+        "71",
+        "72",
+        "740",
+        "741",
+        "742",
+        "743",
+        "745",
+        "746",
+        "748",
+        "757",
+        "758",
+        "759",
+        "768",
+        "769",
+        "79",
+        "110",
+        "111",
+        "112",
+        "113",
+        "114",
+        "115"
+      ],
+      "ussd_code": "*334#"
+    },
+    {
+      "id": "ke-airtel-money",
+      "name": "Airtel Money",
+      "brand": "Airtel",
+      "operator": "Airtel Networks Kenya",
+      "country": "KE",
+      "country_name": "Kenya",
+      "category": "mobile_money",
+      "currency": "KES",
+      "website": "https://www.airtelkenya.com",
+      "api_documentation_url": "https://developers.airtel.africa",
+      "integration_status": "connector_built",
+      "supported_operations": [
+        "collect",
+        "disburse",
+        "balance_inquiry",
+        "transaction_status",
+        "refund"
+      ],
+      "capabilities": {
+        "collect": true,
+        "disburse": true,
+        "balance_inquiry": true,
+        "transaction_status": true,
+        "refund": true
+      },
+      "verification": {
+        "source_url": "https://developers.airtel.africa",
+        "source_type": "official_api_docs",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "msisdn_prefixes": [
+        "73",
+        "750",
+        "751",
+        "752",
+        "753",
+        "754",
+        "755",
+        "756",
+        "762",
+        "78",
+        "100",
+        "101",
+        "102"
+      ],
+      "ussd_code": "*334#"
+    }
+  ]
+}

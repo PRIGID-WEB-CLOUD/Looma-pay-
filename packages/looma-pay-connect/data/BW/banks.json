@@ -1,0 +1,25 @@
+{
+  "$schema": "../../schema/banks-file.schema.json",
+  "country": "BW",
+  "banks": [
+    {
+      "name": "Absa Bank Botswana",
+      "code": "BARCBWGX",
+      "slug": "absa-bank-botswana",
+      "short_name": "Absa Botswana",
+      "brand_slug": "absa",
+      "type": "commercial"
+    },
+    {
+      "name": "First National Bank of Botswana",
+      "code": "FIRNBWGX",
+      "slug": "fnb-botswana",
+      "short_name": "FNB Botswana",
+      "brand_slug": "fnb",
+      "type": "commercial",
+      "aliases": [
+        "FNBB"
+      ]
+    }
+  ]
+}

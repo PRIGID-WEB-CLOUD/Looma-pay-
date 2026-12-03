@@ -1,0 +1,58 @@
+{
+  "$schema": "../../schema/banks-file.schema.json",
+  "country": "CD",
+  "banks": [
+    {
+      "name": "Rawbank",
+      "code": "RAWBCDKI",
+      "slug": "rawbank",
+      "short_name": "Rawbank",
+      "type": "commercial"
+    },
+    {
+      "name": "Equity BCDC",
+      "code": "BCDRCDKI",
+      "slug": "equity-bcdc",
+      "short_name": "Equity BCDC",
+      "brand_slug": "equity-bank",
+      "type": "commercial",
+      "aliases": [
+        "BCDC"
+      ]
+    },
+    {
+      "name": "Standard Bank Congo",
+      "code": "SBICCDKI",
+      "slug": "standard-bank-congo",
+      "short_name": "Standard Bank",
+      "brand_slug": "standard-bank",
+      "type": "commercial"
+    },
+    {
+      "name": "Trust Merchant Bank",
+      "code": "TMBCRDKI",
+      "slug": "trust-merchant-bank",
+      "short_name": "TMB",
+      "type": "commercial",
+      "aliases": [
+        "TMB"
+      ]
+    },
+    {
+      "name": "Ecobank DRC",
+      "code": "ECOCDKII",
+      "slug": "ecobank-drc",
+      "short_name": "Ecobank",
+      "brand_slug": "ecobank",
+      "type": "commercial"
+    },
+    {
+      "name": "United Bank for Africa DRC",
+      "code": "UNAFCDKI",
+      "slug": "uba-drc",
+      "short_name": "UBA DRC",
+      "brand_slug": "uba",
+      "type": "commercial"
+    }
+  ]
+}

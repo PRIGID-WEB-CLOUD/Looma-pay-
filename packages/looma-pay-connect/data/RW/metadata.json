@@ -1,0 +1,19 @@
+{
+  "country": "RW",
+  "country_name": "Rwanda",
+  "currency": "RWF",
+  "currencies": [
+    "RWF"
+  ],
+  "central_bank": "National Bank of Rwanda",
+  "last_updated": "2026-04-01",
+  "banks_available": true,
+  "mobile_money": {
+    "available": true,
+    "provider_count": 2,
+    "verified_provider_count": 2,
+    "last_verified_at": "2026-12-02",
+    "research_status": "verified"
+  },
+  "calling_code": "+250"
+}

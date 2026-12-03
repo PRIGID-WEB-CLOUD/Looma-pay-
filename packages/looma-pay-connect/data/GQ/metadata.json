@@ -1,0 +1,19 @@
+{
+  "country": "GQ",
+  "country_name": "Equatorial Guinea",
+  "currency": "XAF",
+  "currencies": [
+    "XAF"
+  ],
+  "central_bank": "Bank of Central African States (BEAC)",
+  "last_updated": "2026-12-02",
+  "banks_available": true,
+  "mobile_money": {
+    "available": false,
+    "provider_count": 0,
+    "verified_provider_count": 0,
+    "last_verified_at": "2026-12-02",
+    "research_status": "requires_further_research"
+  },
+  "calling_code": "+240"
+}

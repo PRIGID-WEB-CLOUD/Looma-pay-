@@ -1,0 +1,38 @@
+{
+  "$schema": "../../schema/banks-file.schema.json",
+  "country": "CV",
+  "banks": [
+    {
+      "name": "Banco Comercial do Atlantico",
+      "code": "BCATCVCV",
+      "slug": "bca-cabo-verde",
+      "short_name": "BCA",
+      "type": "commercial",
+      "aliases": [
+        "BCA"
+      ]
+    },
+    {
+      "name": "Caixa Economica de Cabo Verde",
+      "code": "CXECCVCV",
+      "slug": "caixa-economica-cabo-verde",
+      "short_name": "Caixa",
+      "type": "commercial"
+    },
+    {
+      "name": "Ecobank Cabo Verde",
+      "code": "ECOCCVCV",
+      "slug": "ecobank-cabo-verde",
+      "short_name": "Ecobank",
+      "brand_slug": "ecobank",
+      "type": "commercial"
+    },
+    {
+      "name": "Banco Interatlantico",
+      "code": "CGDICVCP",
+      "slug": "banco-interatlantico",
+      "short_name": "Banco Interatlantico",
+      "type": "commercial"
+    }
+  ]
+}

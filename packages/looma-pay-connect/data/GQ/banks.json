@@ -1,0 +1,30 @@
+{
+  "$schema": "../../schema/banks-file.schema.json",
+  "country": "GQ",
+  "banks": [
+    {
+      "name": "Banco Nacional de Guinea Ecuatorial",
+      "code": "NAGCGQGQ",
+      "slug": "bange-equatorial-guinea",
+      "short_name": "BANGE",
+      "type": "commercial",
+      "aliases": [
+        "BANGE"
+      ]
+    },
+    {
+      "name": "BGFIBank Equatorial Guinea",
+      "code": "BGFIGQGQ",
+      "slug": "bgfibank-equatorial-guinea",
+      "short_name": "BGFIBank",
+      "type": "commercial"
+    },
+    {
+      "name": "CCEI Bank GE",
+      "code": "CBANGQGQ",
+      "slug": "ccei-bank-ge",
+      "short_name": "CCEI Bank GE",
+      "type": "commercial"
+    }
+  ]
+}

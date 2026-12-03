@@ -1,0 +1,108 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "GM",
+  "country_name": "The Gambia",
+  "currencies": [
+    "GMD"
+  ],
+  "mobile_money_available": true,
+  "research_status": "verified",
+  "last_verified_at": "2026-12-02",
+  "providers": [
+    {
+      "id": "gm-afrimoney",
+      "name": "Afrimoney",
+      "brand": "Africell",
+      "operator": "Africell Gambia",
+      "country": "GM",
+      "country_name": "The Gambia",
+      "category": "mobile_money",
+      "currency": "GMD",
+      "website": "https://www.africell.com/afrimoney",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://www.africell.com/afrimoney",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "msisdn_prefixes": [
+        "2",
+        "7"
+      ]
+    },
+    {
+      "id": "gm-qmoney",
+      "name": "QMoney",
+      "brand": "QCell",
+      "operator": "QCell Gambia",
+      "country": "GM",
+      "country_name": "The Gambia",
+      "category": "mobile_money",
+      "currency": "GMD",
+      "website": "https://qmoney.gm",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://qmoney.gm",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "msisdn_prefixes": [
+        "3",
+        "5"
+      ]
+    },
+    {
+      "id": "gm-wave",
+      "name": "Wave",
+      "brand": "Wave",
+      "operator": "Wave Gambia",
+      "country": "GM",
+      "country_name": "The Gambia",
+      "category": "digital_wallet",
+      "currency": "GMD",
+      "website": "https://www.wave.com",
+      "api_documentation_url": "https://docs.wave.com",
+      "integration_status": "connector_built",
+      "supported_operations": [
+        "collect",
+        "disburse",
+        "balance_inquiry",
+        "transaction_status",
+        "refund"
+      ],
+      "capabilities": {
+        "collect": true,
+        "disburse": true,
+        "balance_inquiry": true,
+        "transaction_status": true,
+        "refund": true
+      },
+      "verification": {
+        "source_url": "https://docs.wave.com",
+        "source_type": "official_api_docs",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      }
+    }
+  ]
+}

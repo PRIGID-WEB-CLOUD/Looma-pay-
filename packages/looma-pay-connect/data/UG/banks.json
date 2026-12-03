@@ -1,0 +1,52 @@
+{
+  "country": "UG",
+  "banks": [
+    {
+      "name": "Absa Bank Uganda Limited",
+      "code": "BARCUGKX",
+      "slug": "absa-bank-uganda",
+      "brand_slug": "absa",
+      "short_name": "Absa",
+      "website": "https://www.absa.co.ug",
+      "type": "commercial",
+      "aliases": ["absa uganda", "barclays uganda"]
+    },
+    {
+      "name": "Centenary Rural Development Bank",
+      "code": "CERBUGKA",
+      "slug": "centenary-bank-uganda",
+      "short_name": "Centenary",
+      "website": "https://www.centenarybank.co.ug",
+      "type": "commercial",
+      "aliases": ["centenary bank", "centenary"]
+    },
+    {
+      "name": "DFCU Bank Limited",
+      "code": "DFCUUGKA",
+      "slug": "dfcu-bank-uganda",
+      "short_name": "DFCU",
+      "website": "https://www.dfcugroup.com",
+      "type": "commercial",
+      "aliases": ["dfcu", "dfcu bank"]
+    },
+    {
+      "name": "Equity Bank Uganda Limited",
+      "code": "EQBLUGKA",
+      "slug": "equity-bank-uganda",
+      "brand_slug": "equity-bank",
+      "short_name": "Equity",
+      "website": "https://equitygroupholdings.com/ug",
+      "type": "commercial",
+      "aliases": ["equity uganda", "equity bank"]
+    },
+    {
+      "name": "Stanbic Bank Uganda Limited",
+      "code": "SBICUGKX",
+      "slug": "stanbic-bank-uganda",
+      "short_name": "Stanbic",
+      "website": "https://www.stanbicbank.co.ug",
+      "type": "commercial",
+      "aliases": ["stanbic uganda", "standard bank uganda"]
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "ST",
+  "country_name": "São Tomé and Príncipe",
+  "currencies": [
+    "STN"
+  ],
+  "mobile_money_available": false,
+  "research_status": "requires_further_research",
+  "last_verified_at": "2026-12-02",
+  "notes": "Nascent digital finance ecosystem dominated by commercial banks. No standalone mainstream mobile-money operator has been verified.",
+  "providers": []
+}

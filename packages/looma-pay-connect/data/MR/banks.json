@@ -1,0 +1,23 @@
+{
+  "$schema": "../../schema/banks-file.schema.json",
+  "country": "MR",
+  "banks": [
+    {
+      "name": "Banque Mauritanienne pour le Commerce International",
+      "code": "MBICMRMR",
+      "slug": "bmci-mauritania",
+      "short_name": "BMCI",
+      "type": "commercial",
+      "aliases": [
+        "BMCI"
+      ]
+    },
+    {
+      "name": "Attijari Bank Mauritanie",
+      "code": "BCMAMRMR",
+      "slug": "attijari-bank-mauritanie",
+      "short_name": "Attijari Mauritanie",
+      "type": "commercial"
+    }
+  ]
+}

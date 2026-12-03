@@ -1,0 +1,107 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "TN",
+  "country_name": "Tunisia",
+  "currencies": [
+    "TND"
+  ],
+  "mobile_money_available": true,
+  "research_status": "verified",
+  "last_verified_at": "2026-12-02",
+  "providers": [
+    {
+      "id": "tn-d17",
+      "name": "D17",
+      "brand": "La Poste Tunisienne",
+      "operator": "La Poste Tunisienne",
+      "country": "TN",
+      "country_name": "Tunisia",
+      "category": "bank_wallet",
+      "currency": "TND",
+      "website": "https://www.poste.tn",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://www.poste.tn",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "notes": "Postal digital wallet and mobile payment platform."
+    },
+    {
+      "id": "tn-edinar",
+      "name": "e-Dinar",
+      "brand": "La Poste Tunisienne",
+      "operator": "La Poste Tunisienne",
+      "country": "TN",
+      "country_name": "Tunisia",
+      "category": "bank_wallet",
+      "currency": "TND",
+      "website": "https://www.poste.tn",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://www.poste.tn",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "notes": "Electronic payment card and digital wallet system operated by La Poste Tunisienne."
+    },
+    {
+      "id": "tn-orange-money",
+      "name": "Orange Money",
+      "brand": "Orange",
+      "operator": "Orange Tunisie",
+      "country": "TN",
+      "country_name": "Tunisia",
+      "category": "mobile_money",
+      "currency": "TND",
+      "website": "https://www.orange.tn",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://www.orange.tn",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "high"
+      },
+      "msisdn_prefixes": [
+        "50",
+        "51",
+        "52",
+        "53",
+        "54",
+        "55",
+        "56",
+        "57",
+        "58"
+      ]
+    }
+  ]
+}

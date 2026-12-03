@@ -1,0 +1,38 @@
+{
+  "$schema": "../../schema/banks-file.schema.json",
+  "country": "CG",
+  "banks": [
+    {
+      "name": "La Congolaise de Banque",
+      "code": "LCBKCGCG",
+      "slug": "la-congolaise-de-banque",
+      "short_name": "LCB Bank",
+      "type": "commercial",
+      "aliases": [
+        "LCB"
+      ]
+    },
+    {
+      "name": "BGFIBank Congo",
+      "code": "BGFICGCG",
+      "slug": "bgfibank-congo",
+      "short_name": "BGFIBank",
+      "type": "commercial"
+    },
+    {
+      "name": "Ecobank Congo",
+      "code": "ECOCCGCG",
+      "slug": "ecobank-congo",
+      "short_name": "Ecobank",
+      "brand_slug": "ecobank",
+      "type": "commercial"
+    },
+    {
+      "name": "Societe Generale Congo",
+      "code": "SGCGCGCG",
+      "slug": "societe-generale-congo",
+      "short_name": "SG Congo",
+      "type": "commercial"
+    }
+  ]
+}

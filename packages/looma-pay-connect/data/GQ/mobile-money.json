@@ -1,0 +1,13 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "GQ",
+  "country_name": "Equatorial Guinea",
+  "currencies": [
+    "XAF"
+  ],
+  "mobile_money_available": false,
+  "research_status": "requires_further_research",
+  "last_verified_at": "2026-12-02",
+  "notes": "Operates under BEAC bank-led mobile money regulations. No independently verified public mobile-money product website or API documentation has been confirmed.",
+  "providers": []
+}

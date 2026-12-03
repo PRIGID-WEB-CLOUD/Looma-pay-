@@ -1,0 +1,49 @@
+{
+  "$schema": "../../schema/banks-file.schema.json",
+  "country": "ML",
+  "banks": [
+    {
+      "name": "Bank of Africa Mali",
+      "code": "AFRIMLBA",
+      "slug": "bank-of-africa-mali",
+      "short_name": "BOA Mali",
+      "type": "commercial",
+      "aliases": [
+        "BOA"
+      ]
+    },
+    {
+      "name": "Banque de Developpement du Mali",
+      "code": "BDMAMLBA",
+      "slug": "bdm-mali",
+      "short_name": "BDM-SA",
+      "type": "commercial",
+      "aliases": [
+        "BDM"
+      ]
+    },
+    {
+      "name": "Ecobank Mali",
+      "code": "ECOCMLBA",
+      "slug": "ecobank-mali",
+      "short_name": "Ecobank",
+      "brand_slug": "ecobank",
+      "type": "commercial"
+    },
+    {
+      "name": "Coris Bank International Mali",
+      "code": "CORIMLBA",
+      "slug": "coris-bank-mali",
+      "short_name": "Coris Bank",
+      "type": "commercial"
+    },
+    {
+      "name": "United Bank for Africa Mali",
+      "code": "UNAFMLBA",
+      "slug": "uba-mali",
+      "short_name": "UBA Mali",
+      "brand_slug": "uba",
+      "type": "commercial"
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "AO",
+  "country_name": "Angola",
+  "currencies": [
+    "AOA"
+  ],
+  "mobile_money_available": true,
+  "research_status": "verified",
+  "last_verified_at": "2026-12-02",
+  "providers": [
+    {
+      "id": "ao-unitel-money",
+      "name": "Unitel Money",
+      "brand": "Unitel",
+      "operator": "Unitel Serviços de Pagamentos Móveis",
+      "country": "AO",
+      "country_name": "Angola",
+      "category": "mobile_money",
+      "currency": "AOA",
+      "website": "https://unitelmoney.ao",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://unitelmoney.ao",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "msisdn_prefixes": [
+        "92",
+        "93"
+      ]
+    },
+    {
+      "id": "ao-afrimoney",
+      "name": "Afrimoney",
+      "brand": "Africell",
+      "operator": "Africell Angola",
+      "country": "AO",
+      "country_name": "Angola",
+      "category": "mobile_money",
+      "currency": "AOA",
+      "website": "https://www.africell.com/afrimoney",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://www.africell.com/afrimoney",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      }
+    }
+  ]
+}

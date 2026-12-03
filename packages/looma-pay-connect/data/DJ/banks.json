@@ -1,0 +1,23 @@
+{
+  "$schema": "../../schema/banks-file.schema.json",
+  "country": "DJ",
+  "banks": [
+    {
+      "name": "CAC International Bank",
+      "code": "CACDDJJD",
+      "slug": "cac-international-bank",
+      "short_name": "CAC Bank",
+      "type": "commercial"
+    },
+    {
+      "name": "Bank of Africa Mer Rouge",
+      "code": "MRINDJJD",
+      "slug": "bank-of-africa-mer-rouge",
+      "short_name": "BOA Mer Rouge",
+      "type": "commercial",
+      "aliases": [
+        "BOA Djibouti"
+      ]
+    }
+  ]
+}

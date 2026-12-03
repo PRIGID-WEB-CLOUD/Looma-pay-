@@ -1,0 +1,109 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "SO",
+  "country_name": "Somalia",
+  "currencies": [
+    "SOS",
+    "USD"
+  ],
+  "mobile_money_available": true,
+  "research_status": "verified",
+  "last_verified_at": "2026-12-02",
+  "providers": [
+    {
+      "id": "so-evc-plus",
+      "name": "EVC Plus",
+      "brand": "Hormuud",
+      "operator": "Hormuud Telecom",
+      "country": "SO",
+      "country_name": "Somalia",
+      "category": "mobile_money",
+      "currency": "USD",
+      "supported_currencies": [
+        "USD",
+        "SOS"
+      ],
+      "website": "https://www.hormuud.com",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://www.hormuud.com",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "notes": "Primarily USSD-based mobile money service widely denominated in USD."
+    },
+    {
+      "id": "so-zaad",
+      "name": "ZAAD",
+      "brand": "Telesom",
+      "operator": "Telesom",
+      "country": "SO",
+      "country_name": "Somalia",
+      "category": "mobile_money",
+      "currency": "USD",
+      "supported_currencies": [
+        "USD",
+        "SOS"
+      ],
+      "website": "https://www.telesom.com",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://www.telesom.com",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      }
+    },
+    {
+      "id": "so-sahal",
+      "name": "Sahal",
+      "brand": "Golis",
+      "operator": "Golis Telecom Somalia",
+      "country": "SO",
+      "country_name": "Somalia",
+      "category": "mobile_money",
+      "currency": "USD",
+      "supported_currencies": [
+        "USD",
+        "SOS"
+      ],
+      "website": null,
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": null,
+        "source_type": null,
+        "last_verified_at": null,
+        "confidence": "medium"
+      },
+      "notes": "Mobile money service operated by Golis Telecom in Puntland/Somalia."
+    }
+  ]
+}

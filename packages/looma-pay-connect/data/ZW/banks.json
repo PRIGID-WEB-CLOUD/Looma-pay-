@@ -1,0 +1,24 @@
+{
+  "$schema": "../../schema/banks-file.schema.json",
+  "country": "ZW",
+  "banks": [
+    {
+      "name": "CBZ Bank Limited",
+      "code": "COBZZWHA",
+      "slug": "cbz-bank-zimbabwe",
+      "short_name": "CBZ Bank",
+      "type": "commercial",
+      "aliases": [
+        "CBZ"
+      ]
+    },
+    {
+      "name": "Stanbic Bank Zimbabwe",
+      "code": "SBICZWHX",
+      "slug": "stanbic-bank-zimbabwe",
+      "short_name": "Stanbic Zimbabwe",
+      "brand_slug": "standard-bank",
+      "type": "commercial"
+    }
+  ]
+}

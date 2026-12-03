@@ -1,0 +1,113 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "SL",
+  "country_name": "Sierra Leone",
+  "currencies": [
+    "SLE"
+  ],
+  "mobile_money_available": true,
+  "research_status": "verified",
+  "last_verified_at": "2026-12-02",
+  "providers": [
+    {
+      "id": "sl-orange-money",
+      "name": "Orange Money",
+      "brand": "Orange",
+      "operator": "Orange Sierra Leone",
+      "country": "SL",
+      "country_name": "Sierra Leone",
+      "category": "mobile_money",
+      "currency": "SLE",
+      "website": "https://www.orange.sl",
+      "api_documentation_url": "https://developer.orange.com",
+      "integration_status": "connector_built",
+      "supported_operations": [
+        "collect",
+        "transaction_status"
+      ],
+      "capabilities": {
+        "collect": true,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": true,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://developer.orange.com",
+        "source_type": "official_api_docs",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "msisdn_prefixes": [
+        "72",
+        "73",
+        "74",
+        "75",
+        "76",
+        "78",
+        "79"
+      ]
+    },
+    {
+      "id": "sl-afrimoney",
+      "name": "Afrimoney",
+      "brand": "Africell",
+      "operator": "Africell Sierra Leone",
+      "country": "SL",
+      "country_name": "Sierra Leone",
+      "category": "mobile_money",
+      "currency": "SLE",
+      "website": "https://www.africell.com/afrimoney",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://www.africell.com/afrimoney",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "msisdn_prefixes": [
+        "30",
+        "77",
+        "88",
+        "90",
+        "99"
+      ]
+    },
+    {
+      "id": "sl-zeepay",
+      "name": "Zeepay",
+      "brand": "Zeepay",
+      "operator": "Zeepay Sierra Leone",
+      "country": "SL",
+      "country_name": "Sierra Leone",
+      "category": "payment_service",
+      "currency": "SLE",
+      "website": "https://www.myzeepay.com",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://www.myzeepay.com",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      }
+    }
+  ]
+}

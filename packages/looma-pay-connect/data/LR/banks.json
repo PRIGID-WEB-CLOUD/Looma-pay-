@@ -1,0 +1,50 @@
+{
+  "$schema": "../../schema/banks-file.schema.json",
+  "country": "LR",
+  "banks": [
+    {
+      "name": "Ecobank Liberia",
+      "code": "ECOCLRLM",
+      "slug": "ecobank-liberia",
+      "short_name": "Ecobank",
+      "brand_slug": "ecobank",
+      "type": "commercial"
+    },
+    {
+      "name": "Guaranty Trust Bank Liberia",
+      "code": "GTBILRLM",
+      "slug": "gtbank-liberia",
+      "short_name": "GTBank",
+      "brand_slug": "gtbank",
+      "type": "commercial"
+    },
+    {
+      "name": "United Bank for Africa Liberia",
+      "code": "UNAFLRLM",
+      "slug": "uba-liberia",
+      "short_name": "UBA Liberia",
+      "brand_slug": "uba",
+      "type": "commercial"
+    },
+    {
+      "name": "International Bank Liberia",
+      "code": "IBLRLRLM",
+      "slug": "international-bank-liberia",
+      "short_name": "IBLL",
+      "type": "commercial",
+      "aliases": [
+        "IBLL"
+      ]
+    },
+    {
+      "name": "Liberian Bank for Development and Investment",
+      "code": "LBDELRLM",
+      "slug": "lbdi-liberia",
+      "short_name": "LBDI",
+      "type": "commercial",
+      "aliases": [
+        "LBDI"
+      ]
+    }
+  ]
+}

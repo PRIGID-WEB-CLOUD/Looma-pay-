@@ -1,0 +1,150 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "ML",
+  "country_name": "Mali",
+  "currencies": [
+    "XOF"
+  ],
+  "mobile_money_available": true,
+  "research_status": "verified",
+  "last_verified_at": "2026-12-02",
+  "providers": [
+    {
+      "id": "ml-orange-money",
+      "name": "Orange Money",
+      "brand": "Orange",
+      "operator": "Orange Mali",
+      "country": "ML",
+      "country_name": "Mali",
+      "category": "mobile_money",
+      "currency": "XOF",
+      "website": "https://www.orangemali.com",
+      "api_documentation_url": "https://developer.orange.com",
+      "integration_status": "connector_built",
+      "supported_operations": [
+        "collect",
+        "transaction_status"
+      ],
+      "capabilities": {
+        "collect": true,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": true,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://developer.orange.com",
+        "source_type": "official_api_docs",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "msisdn_prefixes": [
+        "70",
+        "71",
+        "72",
+        "73",
+        "74",
+        "75",
+        "76",
+        "77",
+        "78",
+        "79"
+      ]
+    },
+    {
+      "id": "ml-moov-money",
+      "name": "Moov Money",
+      "brand": "Moov",
+      "operator": "Moov Africa Malitel",
+      "country": "ML",
+      "country_name": "Mali",
+      "category": "mobile_money",
+      "currency": "XOF",
+      "website": null,
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": null,
+        "source_type": null,
+        "last_verified_at": null,
+        "confidence": "medium"
+      },
+      "notes": "Operated by Moov Africa Malitel.",
+      "msisdn_prefixes": [
+        "65",
+        "66",
+        "67",
+        "68",
+        "69"
+      ]
+    },
+    {
+      "id": "ml-wizall",
+      "name": "Wizall Money",
+      "brand": "Wizall",
+      "operator": "Wizall Money Mali",
+      "country": "ML",
+      "country_name": "Mali",
+      "category": "digital_wallet",
+      "currency": "XOF",
+      "website": "https://wizall.com",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://wizall.com",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      }
+    },
+    {
+      "id": "ml-wave",
+      "name": "Wave",
+      "brand": "Wave",
+      "operator": "Wave Mali",
+      "country": "ML",
+      "country_name": "Mali",
+      "category": "digital_wallet",
+      "currency": "XOF",
+      "website": "https://www.wave.com",
+      "api_documentation_url": "https://docs.wave.com",
+      "integration_status": "connector_built",
+      "supported_operations": [
+        "collect",
+        "disburse",
+        "balance_inquiry",
+        "transaction_status",
+        "refund"
+      ],
+      "capabilities": {
+        "collect": true,
+        "disburse": true,
+        "balance_inquiry": true,
+        "transaction_status": true,
+        "refund": true
+      },
+      "verification": {
+        "source_url": "https://docs.wave.com",
+        "source_type": "official_api_docs",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      }
+    }
+  ]
+}

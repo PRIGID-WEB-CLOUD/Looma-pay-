@@ -1,0 +1,23 @@
+{
+  "$schema": "../../schema/banks-file.schema.json",
+  "country": "LY",
+  "banks": [
+    {
+      "name": "Jumhouria Bank",
+      "code": "JAMBLYLT",
+      "slug": "jumhouria-bank",
+      "short_name": "Jumhouria Bank",
+      "type": "commercial",
+      "aliases": [
+        "Gumhouria Bank"
+      ]
+    },
+    {
+      "name": "Wahda Bank",
+      "code": "WAHBLYLX",
+      "slug": "wahda-bank",
+      "short_name": "Wahda Bank",
+      "type": "commercial"
+    }
+  ]
+}

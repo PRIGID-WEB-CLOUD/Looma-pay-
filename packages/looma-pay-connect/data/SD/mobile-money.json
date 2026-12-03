@@ -1,0 +1,68 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "SD",
+  "country_name": "Sudan",
+  "currencies": [
+    "SDG"
+  ],
+  "mobile_money_available": true,
+  "research_status": "partial",
+  "last_verified_at": "2026-12-02",
+  "providers": [
+    {
+      "id": "sd-bede",
+      "name": "Bede",
+      "brand": "Zain",
+      "operator": "Zain Sudan",
+      "country": "SD",
+      "country_name": "Sudan",
+      "category": "mobile_money",
+      "currency": "SDG",
+      "website": "https://bede.sd",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://bede.sd",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      }
+    },
+    {
+      "id": "sd-mtn-momo",
+      "name": "MTN Mobile Money Sudan",
+      "brand": "MTN",
+      "operator": "MTN Sudan",
+      "country": "SD",
+      "country_name": "Sudan",
+      "category": "mobile_money",
+      "currency": "SDG",
+      "website": null,
+      "api_documentation_url": null,
+      "integration_status": "inactive",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": null,
+        "source_type": null,
+        "last_verified_at": "2026-12-02",
+        "confidence": "medium"
+      },
+      "notes": "Marked inactive due to severe telecom and mobile-money operational disruption amid ongoing conflict in Sudan since 2023."
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "$schema": "../../schema/banks-file.schema.json",
+  "country": "SD",
+  "banks": [
+    {
+      "name": "Bank of Khartoum",
+      "code": "BAKHSDKH",
+      "slug": "bank-of-khartoum",
+      "short_name": "Bank of Khartoum",
+      "type": "islamic",
+      "aliases": [
+        "BOK"
+      ]
+    },
+    {
+      "name": "Faisal Islamic Bank Sudan",
+      "code": "FISBSDKH",
+      "slug": "faisal-islamic-bank-sudan",
+      "short_name": "Faisal Islamic Bank",
+      "type": "islamic"
+    }
+  ]
+}

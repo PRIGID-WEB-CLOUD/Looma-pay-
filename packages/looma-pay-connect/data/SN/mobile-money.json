@@ -1,0 +1,138 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "SN",
+  "country_name": "Senegal",
+  "currencies": [
+    "XOF"
+  ],
+  "mobile_money_available": true,
+  "research_status": "verified",
+  "last_verified_at": "2026-12-02",
+  "providers": [
+    {
+      "id": "sn-orange-money",
+      "name": "Orange Money",
+      "brand": "Orange",
+      "operator": "Orange Sonatel",
+      "country": "SN",
+      "country_name": "Senegal",
+      "category": "mobile_money",
+      "currency": "XOF",
+      "website": "https://www.orange.sn",
+      "api_documentation_url": "https://developer.orange.com",
+      "integration_status": "connector_built",
+      "supported_operations": [
+        "collect",
+        "transaction_status"
+      ],
+      "capabilities": {
+        "collect": true,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": true,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://developer.orange.com",
+        "source_type": "official_api_docs",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "msisdn_prefixes": [
+        "77",
+        "78"
+      ]
+    },
+    {
+      "id": "sn-wave",
+      "name": "Wave",
+      "brand": "Wave",
+      "operator": "Wave Senegal",
+      "country": "SN",
+      "country_name": "Senegal",
+      "category": "digital_wallet",
+      "currency": "XOF",
+      "website": "https://www.wave.com",
+      "api_documentation_url": "https://docs.wave.com",
+      "integration_status": "connector_built",
+      "supported_operations": [
+        "collect",
+        "disburse",
+        "balance_inquiry",
+        "transaction_status",
+        "refund"
+      ],
+      "capabilities": {
+        "collect": true,
+        "disburse": true,
+        "balance_inquiry": true,
+        "transaction_status": true,
+        "refund": true
+      },
+      "verification": {
+        "source_url": "https://docs.wave.com",
+        "source_type": "official_api_docs",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      }
+    },
+    {
+      "id": "sn-mixx-by-yas",
+      "name": "Mixx by Yas",
+      "brand": "Yas",
+      "operator": "Yas Senegal (AXIAN Telecom)",
+      "country": "SN",
+      "country_name": "Senegal",
+      "category": "mobile_money",
+      "currency": "XOF",
+      "website": "https://www.axian-telecom.com",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://www.axian-telecom.com",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "notes": "Formerly Free Money Senegal; unified under the Mixx by Yas brand.",
+      "msisdn_prefixes": [
+        "76"
+      ]
+    },
+    {
+      "id": "sn-wizall",
+      "name": "Wizall Money",
+      "brand": "Wizall",
+      "operator": "Wizall Money Senegal",
+      "country": "SN",
+      "country_name": "Senegal",
+      "category": "digital_wallet",
+      "currency": "XOF",
+      "website": "https://wizall.com",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://wizall.com",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      }
+    }
+  ]
+}

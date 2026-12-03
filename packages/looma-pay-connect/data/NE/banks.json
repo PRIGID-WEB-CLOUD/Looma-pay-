@@ -1,0 +1,48 @@
+{
+  "$schema": "../../schema/banks-file.schema.json",
+  "country": "NE",
+  "banks": [
+    {
+      "name": "Bank of Africa Niger",
+      "code": "AFRINENI",
+      "slug": "bank-of-africa-niger",
+      "short_name": "BOA Niger",
+      "type": "commercial",
+      "aliases": [
+        "BOA"
+      ]
+    },
+    {
+      "name": "Ecobank Niger",
+      "code": "ECOCNENI",
+      "slug": "ecobank-niger",
+      "short_name": "Ecobank",
+      "brand_slug": "ecobank",
+      "type": "commercial"
+    },
+    {
+      "name": "Coris Bank International Niger",
+      "code": "CORINENI",
+      "slug": "coris-bank-niger",
+      "short_name": "Coris Bank",
+      "type": "commercial"
+    },
+    {
+      "name": "Societe Nigerienne de Banque",
+      "code": "SONINENI",
+      "slug": "sonibank-niger",
+      "short_name": "SONIBANK",
+      "type": "commercial",
+      "aliases": [
+        "SONIBANK"
+      ]
+    },
+    {
+      "name": "Orabank Niger",
+      "code": "ORBKNENI",
+      "slug": "orabank-niger",
+      "short_name": "Orabank",
+      "type": "commercial"
+    }
+  ]
+}

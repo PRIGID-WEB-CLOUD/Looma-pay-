@@ -1,0 +1,50 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "ZW",
+  "country_name": "Zimbabwe",
+  "currencies": [
+    "ZWG",
+    "USD"
+  ],
+  "mobile_money_available": true,
+  "research_status": "verified",
+  "last_verified_at": "2026-12-02",
+  "providers": [
+    {
+      "id": "zw-ecocash",
+      "name": "EcoCash",
+      "brand": "EcoCash",
+      "operator": "EcoCash Holdings Zimbabwe",
+      "country": "ZW",
+      "country_name": "Zimbabwe",
+      "category": "mobile_money",
+      "currency": "ZWG",
+      "supported_currencies": [
+        "ZWG",
+        "USD"
+      ],
+      "website": "https://ecocash.co.zw",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://ecocash.co.zw",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "notes": "Operates under Zimbabwe multi-currency regime supporting ZWG (ZiG) and USD.",
+      "msisdn_prefixes": [
+        "77",
+        "78"
+      ]
+    }
+  ]
+}

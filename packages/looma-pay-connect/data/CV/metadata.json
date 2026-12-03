@@ -1,0 +1,19 @@
+{
+  "country": "CV",
+  "country_name": "Cabo Verde",
+  "currency": "CVE",
+  "currencies": [
+    "CVE"
+  ],
+  "central_bank": "Bank of Cabo Verde",
+  "last_updated": "2026-12-02",
+  "banks_available": true,
+  "mobile_money": {
+    "available": false,
+    "provider_count": 0,
+    "verified_provider_count": 0,
+    "last_verified_at": "2026-12-02",
+    "research_status": "requires_further_research"
+  },
+  "calling_code": "+238"
+}

@@ -1,0 +1,111 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "LS",
+  "country_name": "Lesotho",
+  "currencies": [
+    "LSL",
+    "ZAR"
+  ],
+  "mobile_money_available": true,
+  "research_status": "verified",
+  "last_verified_at": "2026-12-02",
+  "providers": [
+    {
+      "id": "ls-mpesa",
+      "name": "M-Pesa",
+      "brand": "M-Pesa",
+      "operator": "Vodacom Lesotho",
+      "country": "LS",
+      "country_name": "Lesotho",
+      "category": "mobile_money",
+      "currency": "LSL",
+      "website": "https://www.vodacom.co.ls",
+      "api_documentation_url": "https://openapiportal.m-pesa.com",
+      "integration_status": "api_available",
+      "supported_operations": [
+        "collect",
+        "disburse",
+        "transaction_status",
+        "refund"
+      ],
+      "capabilities": {
+        "collect": true,
+        "disburse": true,
+        "balance_inquiry": null,
+        "transaction_status": true,
+        "refund": true
+      },
+      "verification": {
+        "source_url": "https://openapiportal.m-pesa.com",
+        "source_type": "official_api_docs",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "msisdn_prefixes": [
+        "57",
+        "58",
+        "59",
+        "63"
+      ]
+    },
+    {
+      "id": "ls-ecocash",
+      "name": "EcoCash",
+      "brand": "EcoCash",
+      "operator": "Econet Telecom Lesotho",
+      "country": "LS",
+      "country_name": "Lesotho",
+      "category": "mobile_money",
+      "currency": "LSL",
+      "website": "https://etl.co.ls",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://etl.co.ls",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "msisdn_prefixes": [
+        "50",
+        "62"
+      ]
+    },
+    {
+      "id": "ls-mywallet",
+      "name": "MyWallet",
+      "brand": "Smartel Money",
+      "operator": "Smartel Money",
+      "country": "LS",
+      "country_name": "Lesotho",
+      "category": "digital_wallet",
+      "currency": "LSL",
+      "website": "https://smartelmoney.com",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://smartelmoney.com",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "notes": "Central Bank of Lesotho licensed digital wallet operated by Smartel Money."
+    }
+  ]
+}

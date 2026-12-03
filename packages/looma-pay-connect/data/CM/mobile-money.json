@@ -1,0 +1,119 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "CM",
+  "country_name": "Cameroon",
+  "currencies": [
+    "XAF"
+  ],
+  "mobile_money_available": true,
+  "research_status": "verified",
+  "last_verified_at": "2026-12-02",
+  "providers": [
+    {
+      "id": "cm-mtn-momo",
+      "name": "MTN MoMo",
+      "brand": "MTN",
+      "operator": "MTN Cameroon",
+      "country": "CM",
+      "country_name": "Cameroon",
+      "category": "mobile_money",
+      "currency": "XAF",
+      "website": "https://www.mtn.cm",
+      "api_documentation_url": "https://momodeveloper.mtn.com",
+      "integration_status": "connector_built",
+      "supported_operations": [
+        "collect",
+        "disburse",
+        "balance_inquiry",
+        "transaction_status"
+      ],
+      "capabilities": {
+        "collect": true,
+        "disburse": true,
+        "balance_inquiry": true,
+        "transaction_status": true,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://momodeveloper.mtn.com",
+        "source_type": "official_api_docs",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "msisdn_prefixes": [
+        "650",
+        "651",
+        "652",
+        "653",
+        "654",
+        "67"
+      ]
+    },
+    {
+      "id": "cm-orange-money",
+      "name": "Orange Money",
+      "brand": "Orange",
+      "operator": "Orange Cameroun",
+      "country": "CM",
+      "country_name": "Cameroon",
+      "category": "mobile_money",
+      "currency": "XAF",
+      "website": "https://www.orange.cm",
+      "api_documentation_url": "https://developer.orange.com",
+      "integration_status": "connector_built",
+      "supported_operations": [
+        "collect",
+        "transaction_status"
+      ],
+      "capabilities": {
+        "collect": true,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": true,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://developer.orange.com",
+        "source_type": "official_api_docs",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "msisdn_prefixes": [
+        "655",
+        "656",
+        "657",
+        "658",
+        "659",
+        "69"
+      ]
+    },
+    {
+      "id": "cm-wave",
+      "name": "Wave",
+      "brand": "Wave",
+      "operator": "Commercial Bank Cameroun / Wave Transfer S.A.",
+      "country": "CM",
+      "country_name": "Cameroon",
+      "category": "digital_wallet",
+      "currency": "XAF",
+      "website": "https://www.wave.com",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://www.wave.com",
+        "source_type": "payment_directory",
+        "last_verified_at": "2026-12-02",
+        "confidence": "high"
+      },
+      "notes": "COBAC authorized Commercial Bank Cameroun (CBC) in partnership with Wave Transfer S.A. in June 2025; public Wave Business API documentation does not yet list a live CM API corridor."
+    }
+  ]
+}

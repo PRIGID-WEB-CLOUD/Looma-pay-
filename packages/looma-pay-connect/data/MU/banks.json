@@ -1,0 +1,34 @@
+{
+  "$schema": "../../schema/banks-file.schema.json",
+  "country": "MU",
+  "banks": [
+    {
+      "name": "Mauritius Commercial Bank",
+      "code": "MCBLMUMU",
+      "slug": "mauritius-commercial-bank",
+      "short_name": "MCB",
+      "type": "commercial",
+      "aliases": [
+        "MCB"
+      ]
+    },
+    {
+      "name": "State Bank of Mauritius",
+      "code": "STCBMUMU",
+      "slug": "state-bank-of-mauritius",
+      "short_name": "SBM",
+      "type": "commercial",
+      "aliases": [
+        "SBM"
+      ]
+    },
+    {
+      "name": "Absa Bank Mauritius",
+      "code": "BARCMUMU",
+      "slug": "absa-bank-mauritius",
+      "short_name": "Absa Mauritius",
+      "brand_slug": "absa",
+      "type": "commercial"
+    }
+  ]
+}

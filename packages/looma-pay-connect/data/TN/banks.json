@@ -1,0 +1,30 @@
+{
+  "$schema": "../../schema/banks-file.schema.json",
+  "country": "TN",
+  "banks": [
+    {
+      "name": "Amen Bank",
+      "code": "CFCTTNTT",
+      "slug": "amen-bank",
+      "short_name": "Amen Bank",
+      "type": "commercial"
+    },
+    {
+      "name": "Attijari Bank Tunisia",
+      "code": "BSTUTNTT",
+      "slug": "attijari-bank-tunisia",
+      "short_name": "Attijari Tunisia",
+      "type": "commercial"
+    },
+    {
+      "name": "Arab Tunisian Bank",
+      "code": "ATBKTNTT",
+      "slug": "arab-tunisian-bank",
+      "short_name": "ATB",
+      "type": "commercial",
+      "aliases": [
+        "ATB"
+      ]
+    }
+  ]
+}

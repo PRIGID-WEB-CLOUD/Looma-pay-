@@ -1,0 +1,33 @@
+{
+  "$schema": "../../schema/banks-file.schema.json",
+  "country": "DZ",
+  "banks": [
+    {
+      "name": "Banque Exterieure d Algerie",
+      "code": "BEXADZAL",
+      "slug": "banque-exterieure-dalgerie",
+      "short_name": "BEA",
+      "type": "commercial",
+      "aliases": [
+        "BEA"
+      ]
+    },
+    {
+      "name": "Banque Nationale d Algerie",
+      "code": "BNNALDZA",
+      "slug": "banque-nationale-dalgerie",
+      "short_name": "BNA",
+      "type": "commercial",
+      "aliases": [
+        "BNA"
+      ]
+    },
+    {
+      "name": "Societe Generale Algerie",
+      "code": "SOGEDZAL",
+      "slug": "societe-generale-algerie",
+      "short_name": "SG Algerie",
+      "type": "commercial"
+    }
+  ]
+}

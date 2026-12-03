@@ -1,0 +1,84 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "GA",
+  "country_name": "Gabon",
+  "currencies": [
+    "XAF"
+  ],
+  "mobile_money_available": true,
+  "research_status": "verified",
+  "last_verified_at": "2026-12-02",
+  "providers": [
+    {
+      "id": "ga-airtel-money",
+      "name": "Airtel Money",
+      "brand": "Airtel",
+      "operator": "Airtel Gabon",
+      "country": "GA",
+      "country_name": "Gabon",
+      "category": "mobile_money",
+      "currency": "XAF",
+      "website": "https://www.airtel.ga",
+      "api_documentation_url": "https://developers.airtel.africa",
+      "integration_status": "connector_built",
+      "supported_operations": [
+        "collect",
+        "disburse",
+        "balance_inquiry",
+        "transaction_status",
+        "refund"
+      ],
+      "capabilities": {
+        "collect": true,
+        "disburse": true,
+        "balance_inquiry": true,
+        "transaction_status": true,
+        "refund": true
+      },
+      "verification": {
+        "source_url": "https://developers.airtel.africa",
+        "source_type": "official_api_docs",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "msisdn_prefixes": [
+        "74",
+        "76",
+        "77"
+      ]
+    },
+    {
+      "id": "ga-moov-money",
+      "name": "Moov Money",
+      "brand": "Moov",
+      "operator": "Moov Africa Gabon Telecom",
+      "country": "GA",
+      "country_name": "Gabon",
+      "category": "mobile_money",
+      "currency": "XAF",
+      "website": "https://moovmoney.ga",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://moovmoney.ga",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "msisdn_prefixes": [
+        "60",
+        "62",
+        "65",
+        "66"
+      ]
+    }
+  ]
+}

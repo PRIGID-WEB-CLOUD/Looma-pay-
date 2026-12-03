@@ -1,0 +1,23 @@
+{
+  "$schema": "../../schema/banks-file.schema.json",
+  "country": "KM",
+  "banks": [
+    {
+      "name": "Exim Bank Comores",
+      "code": "EXTNKMKM",
+      "slug": "exim-bank-comores",
+      "short_name": "Exim Bank",
+      "type": "commercial"
+    },
+    {
+      "name": "Banque pour l Industrie et le Commerce Comores",
+      "code": "BICCKMKM",
+      "slug": "bic-comores",
+      "short_name": "BIC Comores",
+      "type": "commercial",
+      "aliases": [
+        "BIC"
+      ]
+    }
+  ]
+}

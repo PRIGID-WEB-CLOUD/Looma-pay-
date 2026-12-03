@@ -1,0 +1,114 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "MG",
+  "country_name": "Madagascar",
+  "currencies": [
+    "MGA"
+  ],
+  "mobile_money_available": true,
+  "research_status": "verified",
+  "last_verified_at": "2026-12-02",
+  "providers": [
+    {
+      "id": "mg-mvola",
+      "name": "MVola",
+      "brand": "MVola",
+      "operator": "MVola S.A. (AXIAN Group)",
+      "country": "MG",
+      "country_name": "Madagascar",
+      "category": "mobile_money",
+      "currency": "MGA",
+      "website": "https://www.mvola.mg",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://www.mvola.mg",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "msisdn_prefixes": [
+        "34",
+        "38"
+      ]
+    },
+    {
+      "id": "mg-orange-money",
+      "name": "Orange Money",
+      "brand": "Orange",
+      "operator": "Orange Madagascar",
+      "country": "MG",
+      "country_name": "Madagascar",
+      "category": "mobile_money",
+      "currency": "MGA",
+      "website": "https://www.orange.mg",
+      "api_documentation_url": "https://developer.orange.com",
+      "integration_status": "connector_built",
+      "supported_operations": [
+        "collect",
+        "transaction_status"
+      ],
+      "capabilities": {
+        "collect": true,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": true,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://developer.orange.com",
+        "source_type": "official_api_docs",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "msisdn_prefixes": [
+        "32",
+        "37"
+      ]
+    },
+    {
+      "id": "mg-airtel-money",
+      "name": "Airtel Money",
+      "brand": "Airtel",
+      "operator": "Airtel Madagascar",
+      "country": "MG",
+      "country_name": "Madagascar",
+      "category": "mobile_money",
+      "currency": "MGA",
+      "website": "https://www.airtel.mg",
+      "api_documentation_url": "https://developers.airtel.africa",
+      "integration_status": "connector_built",
+      "supported_operations": [
+        "collect",
+        "disburse",
+        "balance_inquiry",
+        "transaction_status",
+        "refund"
+      ],
+      "capabilities": {
+        "collect": true,
+        "disburse": true,
+        "balance_inquiry": true,
+        "transaction_status": true,
+        "refund": true
+      },
+      "verification": {
+        "source_url": "https://developers.airtel.africa",
+        "source_type": "official_api_docs",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "msisdn_prefixes": [
+        "33"
+      ]
+    }
+  ]
+}
