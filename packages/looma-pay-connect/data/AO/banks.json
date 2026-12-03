@@ -1,0 +1,36 @@
+{
+  "$schema": "../../schema/banks-file.schema.json",
+  "country": "AO",
+  "banks": [
+    {
+      "name": "Banco Angolano de Investimentos",
+      "code": "BAIPAOLU",
+      "slug": "bai-angola",
+      "short_name": "BAI",
+      "type": "commercial",
+      "aliases": [
+        "BAI"
+      ]
+    },
+    {
+      "name": "Banco de Fomento Angola",
+      "code": "BFMXAOLU",
+      "slug": "bfa-angola",
+      "short_name": "BFA",
+      "type": "commercial",
+      "aliases": [
+        "BFA"
+      ]
+    },
+    {
+      "name": "Banco BIC Angola",
+      "code": "BCCBAOLU",
+      "slug": "banco-bic-angola",
+      "short_name": "Banco BIC",
+      "type": "commercial",
+      "aliases": [
+        "BIC"
+      ]
+    }
+  ]
+}

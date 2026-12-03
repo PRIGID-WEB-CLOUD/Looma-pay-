@@ -1,0 +1,46 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "SC",
+  "country_name": "Seychelles",
+  "currencies": [
+    "SCR"
+  ],
+  "mobile_money_available": true,
+  "research_status": "verified",
+  "last_verified_at": "2026-12-02",
+  "providers": [
+    {
+      "id": "sc-airtel-money",
+      "name": "Airtel Money",
+      "brand": "Airtel",
+      "operator": "Airtel Seychelles",
+      "country": "SC",
+      "country_name": "Seychelles",
+      "category": "mobile_money",
+      "currency": "SCR",
+      "website": "https://www.airtel.sc",
+      "api_documentation_url": "https://developers.airtel.africa",
+      "integration_status": "connector_built",
+      "supported_operations": [
+        "collect",
+        "disburse",
+        "balance_inquiry",
+        "transaction_status",
+        "refund"
+      ],
+      "capabilities": {
+        "collect": true,
+        "disburse": true,
+        "balance_inquiry": true,
+        "transaction_status": true,
+        "refund": true
+      },
+      "verification": {
+        "source_url": "https://developers.airtel.africa",
+        "source_type": "official_api_docs",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      }
+    }
+  ]
+}

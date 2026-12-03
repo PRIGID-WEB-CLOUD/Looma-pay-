@@ -1,0 +1,41 @@
+{
+  "country": "ET",
+  "banks": [
+    {
+      "name": "Awash Bank",
+      "code": "AWINETAA",
+      "slug": "awash-bank-ethiopia",
+      "short_name": "Awash",
+      "website": "https://awashbank.com",
+      "type": "commercial",
+      "aliases": ["awash", "awash international bank"]
+    },
+    {
+      "name": "Bank of Abyssinia",
+      "code": "ABYSETAA",
+      "slug": "bank-of-abyssinia",
+      "short_name": "Abyssinia",
+      "website": "https://www.bankofabyssinia.com",
+      "type": "commercial",
+      "aliases": ["abyssinia", "boa ethiopia"]
+    },
+    {
+      "name": "Commercial Bank of Ethiopia",
+      "code": "CBETETAA",
+      "slug": "commercial-bank-of-ethiopia",
+      "short_name": "CBE",
+      "website": "https://combanketh.et",
+      "type": "commercial",
+      "aliases": ["cbe", "commercial bank ethiopia"]
+    },
+    {
+      "name": "Dashen Bank",
+      "code": "DASHETAA",
+      "slug": "dashen-bank-ethiopia",
+      "short_name": "Dashen",
+      "website": "https://www.dashenbanksc.com",
+      "type": "commercial",
+      "aliases": ["dashen"]
+    }
+  ]
+}

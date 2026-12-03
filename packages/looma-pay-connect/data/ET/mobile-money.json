@@ -1,0 +1,81 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "ET",
+  "country_name": "Ethiopia",
+  "currencies": [
+    "ETB"
+  ],
+  "mobile_money_available": true,
+  "research_status": "verified",
+  "last_verified_at": "2026-12-02",
+  "providers": [
+    {
+      "id": "et-telebirr",
+      "name": "Telebirr",
+      "brand": "Telebirr",
+      "operator": "Ethio telecom",
+      "country": "ET",
+      "country_name": "Ethiopia",
+      "category": "mobile_money",
+      "currency": "ETB",
+      "website": "https://www.ethiotelecom.et",
+      "api_documentation_url": "https://developer.ethiotelecom.et",
+      "integration_status": "api_available",
+      "supported_operations": [
+        "collect",
+        "transaction_status"
+      ],
+      "capabilities": {
+        "collect": true,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": true,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://developer.ethiotelecom.et",
+        "source_type": "official_api_docs",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "msisdn_prefixes": [
+        "9"
+      ]
+    },
+    {
+      "id": "et-mpesa",
+      "name": "M-Pesa Ethiopia",
+      "brand": "M-Pesa",
+      "operator": "Safaricom Telecommunications Ethiopia",
+      "country": "ET",
+      "country_name": "Ethiopia",
+      "category": "mobile_money",
+      "currency": "ETB",
+      "website": "https://www.safaricom.et",
+      "api_documentation_url": "https://developer.safaricom.et",
+      "integration_status": "api_available",
+      "supported_operations": [
+        "collect",
+        "disburse",
+        "transaction_status",
+        "refund"
+      ],
+      "capabilities": {
+        "collect": true,
+        "disburse": true,
+        "balance_inquiry": null,
+        "transaction_status": true,
+        "refund": true
+      },
+      "verification": {
+        "source_url": "https://developer.safaricom.et",
+        "source_type": "official_api_docs",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "msisdn_prefixes": [
+        "7"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "$schema": "../../schema/banks-file.schema.json",
+  "country": "GN",
+  "banks": [
+    {
+      "name": "Ecobank Guinee",
+      "code": "ECOCGNGN",
+      "slug": "ecobank-guinee",
+      "short_name": "Ecobank",
+      "brand_slug": "ecobank",
+      "type": "commercial"
+    },
+    {
+      "name": "Access Bank Guinee",
+      "code": "ABNGGNGN",
+      "slug": "access-bank-guinee",
+      "short_name": "Access Bank",
+      "brand_slug": "access-bank",
+      "type": "commercial"
+    },
+    {
+      "name": "United Bank for Africa Guinea",
+      "code": "UNAFGNGN",
+      "slug": "uba-guinea",
+      "short_name": "UBA Guinea",
+      "brand_slug": "uba",
+      "type": "commercial"
+    },
+    {
+      "name": "Orabank Guinee",
+      "code": "ORBKGNGN",
+      "slug": "orabank-guinee",
+      "short_name": "Orabank",
+      "type": "commercial"
+    },
+    {
+      "name": "Vista Bank Guinee",
+      "code": "VISTGNGN",
+      "slug": "vista-bank-guinee",
+      "short_name": "Vista Bank",
+      "type": "commercial"
+    }
+  ]
+}

@@ -1,0 +1,199 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "CI",
+  "country_name": "Côte d'Ivoire",
+  "currencies": [
+    "XOF"
+  ],
+  "mobile_money_available": true,
+  "research_status": "verified",
+  "last_verified_at": "2026-12-02",
+  "providers": [
+    {
+      "id": "ci-mtn-momo",
+      "name": "MTN MoMo",
+      "brand": "MTN",
+      "operator": "MTN Côte d'Ivoire",
+      "country": "CI",
+      "country_name": "Côte d'Ivoire",
+      "category": "mobile_money",
+      "currency": "XOF",
+      "website": "https://www.mtn.ci",
+      "api_documentation_url": "https://momodeveloper.mtn.com",
+      "integration_status": "connector_built",
+      "supported_operations": [
+        "collect",
+        "disburse",
+        "balance_inquiry",
+        "transaction_status"
+      ],
+      "capabilities": {
+        "collect": true,
+        "disburse": true,
+        "balance_inquiry": true,
+        "transaction_status": true,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://momodeveloper.mtn.com",
+        "source_type": "official_api_docs",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "msisdn_prefixes": [
+        "05"
+      ]
+    },
+    {
+      "id": "ci-orange-money",
+      "name": "Orange Money",
+      "brand": "Orange",
+      "operator": "Orange Côte d'Ivoire",
+      "country": "CI",
+      "country_name": "Côte d'Ivoire",
+      "category": "mobile_money",
+      "currency": "XOF",
+      "website": "https://www.orange.ci",
+      "api_documentation_url": "https://developer.orange.com",
+      "integration_status": "connector_built",
+      "supported_operations": [
+        "collect",
+        "transaction_status"
+      ],
+      "capabilities": {
+        "collect": true,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": true,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://developer.orange.com",
+        "source_type": "official_api_docs",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "msisdn_prefixes": [
+        "07"
+      ]
+    },
+    {
+      "id": "ci-moov-money",
+      "name": "Moov Money",
+      "brand": "Moov",
+      "operator": "Moov Africa Côte d'Ivoire",
+      "country": "CI",
+      "country_name": "Côte d'Ivoire",
+      "category": "mobile_money",
+      "currency": "XOF",
+      "website": null,
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": null,
+        "source_type": null,
+        "last_verified_at": null,
+        "confidence": "medium"
+      },
+      "notes": "Operated by Moov Africa (Maroc Telecom) in Côte d'Ivoire; local product URL pending verification.",
+      "msisdn_prefixes": [
+        "01"
+      ]
+    },
+    {
+      "id": "ci-wave",
+      "name": "Wave",
+      "brand": "Wave",
+      "operator": "Wave Côte d'Ivoire",
+      "country": "CI",
+      "country_name": "Côte d'Ivoire",
+      "category": "digital_wallet",
+      "currency": "XOF",
+      "website": "https://www.wave.com",
+      "api_documentation_url": "https://docs.wave.com",
+      "integration_status": "connector_built",
+      "supported_operations": [
+        "collect",
+        "disburse",
+        "balance_inquiry",
+        "transaction_status",
+        "refund"
+      ],
+      "capabilities": {
+        "collect": true,
+        "disburse": true,
+        "balance_inquiry": true,
+        "transaction_status": true,
+        "refund": true
+      },
+      "verification": {
+        "source_url": "https://docs.wave.com",
+        "source_type": "official_api_docs",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      }
+    },
+    {
+      "id": "ci-wizall",
+      "name": "Wizall Money",
+      "brand": "Wizall",
+      "operator": "Wizall Money Côte d'Ivoire",
+      "country": "CI",
+      "country_name": "Côte d'Ivoire",
+      "category": "digital_wallet",
+      "currency": "XOF",
+      "website": "https://wizall.com",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://wizall.com",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      }
+    },
+    {
+      "id": "ci-zeepay",
+      "name": "Zeepay",
+      "brand": "Zeepay",
+      "operator": "Zeepay Côte d'Ivoire",
+      "country": "CI",
+      "country_name": "Côte d'Ivoire",
+      "category": "payment_service",
+      "currency": "XOF",
+      "website": "https://www.myzeepay.com",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://www.myzeepay.com",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      }
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "country": "ET",
+  "country_name": "Ethiopia",
+  "currency": "ETB",
+  "currencies": [
+    "ETB"
+  ],
+  "central_bank": "National Bank of Ethiopia",
+  "last_updated": "2026-12-02",
+  "banks_available": true,
+  "mobile_money": {
+    "available": true,
+    "provider_count": 2,
+    "verified_provider_count": 2,
+    "last_verified_at": "2026-12-02",
+    "research_status": "verified"
+  },
+  "calling_code": "+251"
+}

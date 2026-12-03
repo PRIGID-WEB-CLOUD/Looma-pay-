@@ -1,0 +1,50 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "ZA",
+  "country_name": "South Africa",
+  "currencies": [
+    "ZAR"
+  ],
+  "mobile_money_available": true,
+  "research_status": "verified",
+  "last_verified_at": "2026-12-02",
+  "providers": [
+    {
+      "id": "za-mtn-momo",
+      "name": "MTN MoMo",
+      "brand": "MTN",
+      "operator": "MTN South Africa",
+      "country": "ZA",
+      "country_name": "South Africa",
+      "category": "mobile_money",
+      "currency": "ZAR",
+      "website": "https://www.mtn.co.za",
+      "api_documentation_url": "https://momodeveloper.mtn.com",
+      "integration_status": "connector_built",
+      "supported_operations": [
+        "collect",
+        "disburse",
+        "balance_inquiry",
+        "transaction_status"
+      ],
+      "capabilities": {
+        "collect": true,
+        "disburse": true,
+        "balance_inquiry": true,
+        "transaction_status": true,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://momodeveloper.mtn.com",
+        "source_type": "official_api_docs",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "msisdn_prefixes": [
+        "73",
+        "78",
+        "83"
+      ]
+    }
+  ]
+}

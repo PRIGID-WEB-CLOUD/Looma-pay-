@@ -1,0 +1,130 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "NG",
+  "country_name": "Nigeria",
+  "currencies": [
+    "NGN"
+  ],
+  "mobile_money_available": true,
+  "research_status": "verified",
+  "last_verified_at": "2026-12-02",
+  "providers": [
+    {
+      "id": "ng-mtn-momo",
+      "name": "MTN MoMo PSB",
+      "brand": "MTN",
+      "operator": "MoMo Payment Service Bank Limited (MTN Nigeria)",
+      "country": "NG",
+      "country_name": "Nigeria",
+      "category": "mobile_money",
+      "currency": "NGN",
+      "website": "https://www.mtn.ng",
+      "api_documentation_url": "https://momodeveloper.mtn.com",
+      "integration_status": "connector_built",
+      "supported_operations": [
+        "collect",
+        "disburse",
+        "balance_inquiry",
+        "transaction_status"
+      ],
+      "capabilities": {
+        "collect": true,
+        "disburse": true,
+        "balance_inquiry": true,
+        "transaction_status": true,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://momodeveloper.mtn.com",
+        "source_type": "official_api_docs",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "notes": "CBN-licensed Payment Service Bank subsidiary of MTN Nigeria.",
+      "msisdn_prefixes": [
+        "703",
+        "706",
+        "803",
+        "806",
+        "810",
+        "813",
+        "814",
+        "816",
+        "903",
+        "906",
+        "913",
+        "916"
+      ],
+      "ussd_code": "*671#"
+    },
+    {
+      "id": "ng-smartcash",
+      "name": "SmartCash PSB",
+      "brand": "Airtel",
+      "operator": "SmartCash Payment Service Bank Limited (Airtel Nigeria)",
+      "country": "NG",
+      "country_name": "Nigeria",
+      "category": "bank_wallet",
+      "currency": "NGN",
+      "website": "https://smartcashpsb.ng",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://smartcashpsb.ng",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "notes": "CBN-licensed Payment Service Bank operated by Airtel Nigeria.",
+      "msisdn_prefixes": [
+        "701",
+        "708",
+        "802",
+        "808",
+        "812",
+        "901",
+        "902",
+        "904",
+        "907",
+        "912"
+      ],
+      "ussd_code": "*939#"
+    },
+    {
+      "id": "ng-palmpay",
+      "name": "PalmPay",
+      "brand": "PalmPay",
+      "operator": "PalmPay Limited",
+      "country": "NG",
+      "country_name": "Nigeria",
+      "category": "digital_wallet",
+      "currency": "NGN",
+      "website": "https://www.palmpay.com",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://www.palmpay.com",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "notes": "CBN-licensed Mobile Money Operator (MMO) and digital wallet."
+    }
+  ]
+}

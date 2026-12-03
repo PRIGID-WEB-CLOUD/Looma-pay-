@@ -1,0 +1,154 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "BF",
+  "country_name": "Burkina Faso",
+  "currencies": [
+    "XOF"
+  ],
+  "mobile_money_available": true,
+  "research_status": "verified",
+  "last_verified_at": "2026-12-02",
+  "providers": [
+    {
+      "id": "bf-orange-money",
+      "name": "Orange Money",
+      "brand": "Orange",
+      "operator": "Orange Burkina Faso",
+      "country": "BF",
+      "country_name": "Burkina Faso",
+      "category": "mobile_money",
+      "currency": "XOF",
+      "website": "https://www.orange.bf",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://www.orange.bf",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "high"
+      },
+      "msisdn_prefixes": [
+        "06",
+        "07",
+        "08",
+        "09",
+        "54",
+        "64",
+        "70",
+        "71",
+        "72",
+        "73"
+      ]
+    },
+    {
+      "id": "bf-moov-money",
+      "name": "Moov Money",
+      "brand": "Moov",
+      "operator": "Moov Africa Burkina Faso",
+      "country": "BF",
+      "country_name": "Burkina Faso",
+      "category": "mobile_money",
+      "currency": "XOF",
+      "website": null,
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": null,
+        "source_type": null,
+        "last_verified_at": null,
+        "confidence": "medium"
+      },
+      "notes": "Operated by Moov Africa Burkina Faso (ONATEL).",
+      "msisdn_prefixes": [
+        "01",
+        "02",
+        "03",
+        "52",
+        "60",
+        "61",
+        "62",
+        "63",
+        "65",
+        "66",
+        "74",
+        "75"
+      ]
+    },
+    {
+      "id": "bf-wave",
+      "name": "Wave",
+      "brand": "Wave",
+      "operator": "Wave Burkina Faso",
+      "country": "BF",
+      "country_name": "Burkina Faso",
+      "category": "digital_wallet",
+      "currency": "XOF",
+      "website": "https://www.wave.com",
+      "api_documentation_url": "https://docs.wave.com",
+      "integration_status": "connector_built",
+      "supported_operations": [
+        "collect",
+        "disburse",
+        "balance_inquiry",
+        "transaction_status",
+        "refund"
+      ],
+      "capabilities": {
+        "collect": true,
+        "disburse": true,
+        "balance_inquiry": true,
+        "transaction_status": true,
+        "refund": true
+      },
+      "verification": {
+        "source_url": "https://docs.wave.com",
+        "source_type": "official_api_docs",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      }
+    },
+    {
+      "id": "bf-wizall",
+      "name": "Wizall Money",
+      "brand": "Wizall",
+      "operator": "Wizall Money Burkina Faso",
+      "country": "BF",
+      "country_name": "Burkina Faso",
+      "category": "digital_wallet",
+      "currency": "XOF",
+      "website": "https://wizall.com",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://wizall.com",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      }
+    }
+  ]
+}

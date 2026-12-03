@@ -1,0 +1,19 @@
+{
+  "name": "looma-pay-connect-connectors",
+  "version": "0.1.0",
+  "description": "Reusable, credential-free African mobile-money protocol connector adapters for Looma Pay Connect.",
+  "type": "module",
+  "main": "src/index.js",
+  "types": "src/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./src/index.js",
+      "types": "./src/index.d.ts"
+    },
+    "./mtn-momo": "./src/adapters/mtn-momo.js",
+    "./safaricom-daraja": "./src/adapters/safaricom-daraja.js",
+    "./airtel-money": "./src/adapters/airtel-money.js",
+    "./wave": "./src/adapters/wave.js",
+    "./orange-money": "./src/adapters/orange-money.js"
+  }
+}

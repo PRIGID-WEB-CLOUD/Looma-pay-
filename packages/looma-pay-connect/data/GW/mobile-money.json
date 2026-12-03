@@ -1,0 +1,75 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "GW",
+  "country_name": "Guinea-Bissau",
+  "currencies": [
+    "XOF"
+  ],
+  "mobile_money_available": true,
+  "research_status": "verified",
+  "last_verified_at": "2026-12-02",
+  "providers": [
+    {
+      "id": "gw-orange-money",
+      "name": "Orange Money",
+      "brand": "Orange",
+      "operator": "Orange Bissau",
+      "country": "GW",
+      "country_name": "Guinea-Bissau",
+      "category": "mobile_money",
+      "currency": "XOF",
+      "website": "https://www.orange-bissau.com",
+      "api_documentation_url": "https://developer.orange.com",
+      "integration_status": "connector_built",
+      "supported_operations": [
+        "collect",
+        "transaction_status"
+      ],
+      "capabilities": {
+        "collect": true,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": true,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://developer.orange.com",
+        "source_type": "official_api_docs",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      }
+    },
+    {
+      "id": "gw-mtn-momo",
+      "name": "MTN Mobile Money",
+      "brand": "MTN",
+      "operator": "MTN Guinea-Bissau",
+      "country": "GW",
+      "country_name": "Guinea-Bissau",
+      "category": "mobile_money",
+      "currency": "XOF",
+      "website": null,
+      "api_documentation_url": "https://momodeveloper.mtn.com",
+      "integration_status": "connector_built",
+      "supported_operations": [
+        "collect",
+        "disburse",
+        "balance_inquiry",
+        "transaction_status"
+      ],
+      "capabilities": {
+        "collect": true,
+        "disburse": true,
+        "balance_inquiry": true,
+        "transaction_status": true,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://momodeveloper.mtn.com",
+        "source_type": "official_api_docs",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      }
+    }
+  ]
+}

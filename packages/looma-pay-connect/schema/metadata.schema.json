@@ -1,0 +1,92 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/PRIGID-WEB-CLOUD/Looma-pay-connect-/schema/metadata.schema.json",
+  "title": "CountryMetadata",
+  "description": "Country-level metadata for a supported African country in the Looma Pay Connect / Africa Bank Data dataset",
+  "type": "object",
+  "required": ["country", "country_name", "currency", "central_bank", "last_updated"],
+  "additionalProperties": false,
+  "properties": {
+    "country": {
+      "type": "string",
+      "pattern": "^[A-Z]{2}$",
+      "description": "ISO 3166-1 alpha-2 country code"
+    },
+    "country_name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Full English name of the country"
+    },
+    "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$",
+      "description": "Primary ISO 4217 currency code (e.g. NGN, KES)"
+    },
+    "currencies": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Z]{3}$"
+      },
+      "description": "All supported ISO 4217 currencies in the country (for multi-currency economies)"
+    },
+    "calling_code": {
+      "type": "string",
+      "pattern": "^\\+[0-9]{1,3}$",
+      "description": "ITU-T E.164 international country dialing code (e.g. +233, +254)"
+    },
+    "central_bank": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Name of the country's central bank or monetary authority"
+    },
+    "last_updated": {
+      "type": "string",
+      "format": "date",
+      "description": "Date the country data was last reviewed (YYYY-MM-DD)"
+    },
+    "banks_available": {
+      "type": "boolean",
+      "description": "Whether a country banks.json dataset is available"
+    },
+    "mobile_money": {
+      "type": "object",
+      "required": [
+        "available",
+        "provider_count",
+        "verified_provider_count",
+        "last_verified_at",
+        "research_status"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "available": {
+          "type": "boolean",
+          "description": "Whether verified mobile-money providers are available for this country"
+        },
+        "provider_count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Total number of provider records in mobile-money.json"
+        },
+        "verified_provider_count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Number of providers with verified or high confidence"
+        },
+        "last_verified_at": {
+          "type": ["string", "null"],
+          "format": "date",
+          "description": "Date mobile-money research was last verified (YYYY-MM-DD)"
+        },
+        "research_status": {
+          "type": "string",
+          "enum": ["verified", "partial", "requires_further_research"],
+          "description": "Research completeness status for this country"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "country": "SL",
+  "country_name": "Sierra Leone",
+  "currency": "SLE",
+  "currencies": [
+    "SLE"
+  ],
+  "central_bank": "Bank of Sierra Leone",
+  "last_updated": "2026-09-13",
+  "banks_available": true,
+  "mobile_money": {
+    "available": true,
+    "provider_count": 3,
+    "verified_provider_count": 3,
+    "last_verified_at": "2026-12-02",
+    "research_status": "verified"
+  },
+  "calling_code": "+232"
+}

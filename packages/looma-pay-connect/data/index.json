@@ -1,0 +1,1052 @@
+{
+  "countries": [
+    {
+      "code": "AO",
+      "name": "Angola",
+      "calling_code": "+244",
+      "currency": "AOA",
+      "currencies": [
+        "AOA"
+      ],
+      "banks_available": true,
+      "bank_count": 3,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 2,
+      "verified_mobile_money_provider_count": 2,
+      "mobile_money_research_status": "verified",
+      "mobile_money_providers": [
+        "ao-unitel-money",
+        "ao-afrimoney"
+      ]
+    },
+    {
+      "code": "BF",
+      "name": "Burkina Faso",
+      "calling_code": "+226",
+      "currency": "XOF",
+      "currencies": [
+        "XOF"
+      ],
+      "banks_available": true,
+      "bank_count": 5,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 4,
+      "verified_mobile_money_provider_count": 3,
+      "mobile_money_research_status": "verified",
+      "mobile_money_providers": [
+        "bf-orange-money",
+        "bf-moov-money",
+        "bf-wave",
+        "bf-wizall"
+      ]
+    },
+    {
+      "code": "BI",
+      "name": "Burundi",
+      "calling_code": "+257",
+      "currency": "BIF",
+      "currencies": [
+        "BIF"
+      ],
+      "banks_available": true,
+      "bank_count": 5,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 3,
+      "verified_mobile_money_provider_count": 3,
+      "mobile_money_research_status": "verified",
+      "mobile_money_providers": [
+        "bi-ecocash",
+        "bi-lumicash",
+        "bi-cashtel"
+      ]
+    },
+    {
+      "code": "BJ",
+      "name": "Benin",
+      "calling_code": "+229",
+      "currency": "XOF",
+      "currencies": [
+        "XOF"
+      ],
+      "banks_available": true,
+      "bank_count": 6,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 3,
+      "verified_mobile_money_provider_count": 3,
+      "mobile_money_research_status": "verified",
+      "mobile_money_providers": [
+        "bj-mtn-momo",
+        "bj-moov-money",
+        "bj-celtiis-cash"
+      ]
+    },
+    {
+      "code": "BW",
+      "name": "Botswana",
+      "calling_code": "+267",
+      "currency": "BWP",
+      "currencies": [
+        "BWP"
+      ],
+      "banks_available": true,
+      "bank_count": 2,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 2,
+      "verified_mobile_money_provider_count": 2,
+      "mobile_money_research_status": "verified",
+      "mobile_money_providers": [
+        "bw-orange-money",
+        "bw-poso-money"
+      ]
+    },
+    {
+      "code": "CD",
+      "name": "Democratic Republic of the Congo",
+      "calling_code": "+243",
+      "currency": "CDF",
+      "currencies": [
+        "CDF",
+        "USD"
+      ],
+      "banks_available": true,
+      "bank_count": 6,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 4,
+      "verified_mobile_money_provider_count": 4,
+      "mobile_money_research_status": "verified",
+      "mobile_money_providers": [
+        "cd-mpesa",
+        "cd-airtel-money",
+        "cd-orange-money",
+        "cd-afrimoney"
+      ]
+    },
+    {
+      "code": "CF",
+      "name": "Central African Republic",
+      "calling_code": "+236",
+      "currency": "XAF",
+      "currencies": [
+        "XAF"
+      ],
+      "banks_available": true,
+      "bank_count": 3,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 1,
+      "verified_mobile_money_provider_count": 1,
+      "mobile_money_research_status": "verified",
+      "mobile_money_providers": [
+        "cf-orange-money"
+      ]
+    },
+    {
+      "code": "CG",
+      "name": "Republic of the Congo",
+      "calling_code": "+242",
+      "currency": "XAF",
+      "currencies": [
+        "XAF"
+      ],
+      "banks_available": true,
+      "bank_count": 4,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 2,
+      "verified_mobile_money_provider_count": 2,
+      "mobile_money_research_status": "verified",
+      "mobile_money_providers": [
+        "cg-mtn-momo",
+        "cg-airtel-money"
+      ]
+    },
+    {
+      "code": "CI",
+      "name": "Côte d'Ivoire",
+      "calling_code": "+225",
+      "currency": "XOF",
+      "currencies": [
+        "XOF"
+      ],
+      "banks_available": true,
+      "bank_count": 8,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 6,
+      "verified_mobile_money_provider_count": 5,
+      "mobile_money_research_status": "verified",
+      "mobile_money_providers": [
+        "ci-mtn-momo",
+        "ci-orange-money",
+        "ci-moov-money",
+        "ci-wave",
+        "ci-wizall",
+        "ci-zeepay"
+      ]
+    },
+    {
+      "code": "CM",
+      "name": "Cameroon",
+      "calling_code": "+237",
+      "currency": "XAF",
+      "currencies": [
+        "XAF"
+      ],
+      "banks_available": true,
+      "bank_count": 6,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 3,
+      "verified_mobile_money_provider_count": 3,
+      "mobile_money_research_status": "verified",
+      "mobile_money_providers": [
+        "cm-mtn-momo",
+        "cm-orange-money",
+        "cm-wave"
+      ]
+    },
+    {
+      "code": "CV",
+      "name": "Cabo Verde",
+      "calling_code": "+238",
+      "currency": "CVE",
+      "currencies": [
+        "CVE"
+      ],
+      "banks_available": true,
+      "bank_count": 4,
+      "mobile_money_available": false,
+      "mobile_money_provider_count": 0,
+      "verified_mobile_money_provider_count": 0,
+      "mobile_money_research_status": "requires_further_research",
+      "mobile_money_providers": []
+    },
+    {
+      "code": "DJ",
+      "name": "Djibouti",
+      "calling_code": "+253",
+      "currency": "DJF",
+      "currencies": [
+        "DJF"
+      ],
+      "banks_available": true,
+      "bank_count": 2,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 2,
+      "verified_mobile_money_provider_count": 2,
+      "mobile_money_research_status": "verified",
+      "mobile_money_providers": [
+        "dj-d-money",
+        "dj-waafi"
+      ]
+    },
+    {
+      "code": "DZ",
+      "name": "Algeria",
+      "calling_code": "+213",
+      "currency": "DZD",
+      "currencies": [
+        "DZD"
+      ],
+      "banks_available": true,
+      "bank_count": 3,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 1,
+      "verified_mobile_money_provider_count": 1,
+      "mobile_money_research_status": "partial",
+      "mobile_money_providers": [
+        "dz-baridimob"
+      ]
+    },
+    {
+      "code": "EG",
+      "name": "Egypt",
+      "calling_code": "+20",
+      "currency": "EGP",
+      "currencies": [
+        "EGP"
+      ],
+      "banks_available": true,
+      "bank_count": 5,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 3,
+      "verified_mobile_money_provider_count": 2,
+      "mobile_money_research_status": "verified",
+      "mobile_money_providers": [
+        "eg-vodafone-cash",
+        "eg-orange-cash",
+        "eg-eand-money"
+      ]
+    },
+    {
+      "code": "ER",
+      "name": "Eritrea",
+      "calling_code": "+291",
+      "currency": "ERN",
+      "currencies": [
+        "ERN"
+      ],
+      "banks_available": true,
+      "bank_count": 2,
+      "mobile_money_available": false,
+      "mobile_money_provider_count": 0,
+      "verified_mobile_money_provider_count": 0,
+      "mobile_money_research_status": "requires_further_research",
+      "mobile_money_providers": []
+    },
+    {
+      "code": "ET",
+      "name": "Ethiopia",
+      "calling_code": "+251",
+      "currency": "ETB",
+      "currencies": [
+        "ETB"
+      ],
+      "banks_available": true,
+      "bank_count": 4,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 2,
+      "verified_mobile_money_provider_count": 2,
+      "mobile_money_research_status": "verified",
+      "mobile_money_providers": [
+        "et-telebirr",
+        "et-mpesa"
+      ]
+    },
+    {
+      "code": "GA",
+      "name": "Gabon",
+      "calling_code": "+241",
+      "currency": "XAF",
+      "currencies": [
+        "XAF"
+      ],
+      "banks_available": true,
+      "bank_count": 5,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 2,
+      "verified_mobile_money_provider_count": 2,
+      "mobile_money_research_status": "verified",
+      "mobile_money_providers": [
+        "ga-airtel-money",
+        "ga-moov-money"
+      ]
+    },
+    {
+      "code": "GH",
+      "name": "Ghana",
+      "calling_code": "+233",
+      "currency": "GHS",
+      "currencies": [
+        "GHS"
+      ],
+      "banks_available": true,
+      "bank_count": 24,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 4,
+      "verified_mobile_money_provider_count": 4,
+      "mobile_money_research_status": "verified",
+      "mobile_money_providers": [
+        "gh-mtn-momo",
+        "gh-telecel-cash",
+        "gh-at-money",
+        "gh-zeepay"
+      ]
+    },
+    {
+      "code": "GM",
+      "name": "The Gambia",
+      "calling_code": "+220",
+      "currency": "GMD",
+      "currencies": [
+        "GMD"
+      ],
+      "banks_available": true,
+      "bank_count": 6,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 3,
+      "verified_mobile_money_provider_count": 3,
+      "mobile_money_research_status": "verified",
+      "mobile_money_providers": [
+        "gm-afrimoney",
+        "gm-qmoney",
+        "gm-wave"
+      ]
+    },
+    {
+      "code": "GN",
+      "name": "Guinea",
+      "calling_code": "+224",
+      "currency": "GNF",
+      "currencies": [
+        "GNF"
+      ],
+      "banks_available": true,
+      "bank_count": 5,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 2,
+      "verified_mobile_money_provider_count": 2,
+      "mobile_money_research_status": "verified",
+      "mobile_money_providers": [
+        "gn-orange-money",
+        "gn-mtn-momo"
+      ]
+    },
+    {
+      "code": "GQ",
+      "name": "Equatorial Guinea",
+      "calling_code": "+240",
+      "currency": "XAF",
+      "currencies": [
+        "XAF"
+      ],
+      "banks_available": true,
+      "bank_count": 3,
+      "mobile_money_available": false,
+      "mobile_money_provider_count": 0,
+      "verified_mobile_money_provider_count": 0,
+      "mobile_money_research_status": "requires_further_research",
+      "mobile_money_providers": []
+    },
+    {
+      "code": "GW",
+      "name": "Guinea-Bissau",
+      "calling_code": "+245",
+      "currency": "XOF",
+      "currencies": [
+        "XOF"
+      ],
+      "banks_available": true,
+      "bank_count": 4,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 2,
+      "verified_mobile_money_provider_count": 2,
+      "mobile_money_research_status": "verified",
+      "mobile_money_providers": [
+        "gw-orange-money",
+        "gw-mtn-momo"
+      ]
+    },
+    {
+      "code": "KE",
+      "name": "Kenya",
+      "calling_code": "+254",
+      "currency": "KES",
+      "currencies": [
+        "KES"
+      ],
+      "banks_available": true,
+      "bank_count": 11,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 2,
+      "verified_mobile_money_provider_count": 2,
+      "mobile_money_research_status": "verified",
+      "mobile_money_providers": [
+        "ke-mpesa",
+        "ke-airtel-money"
+      ]
+    },
+    {
+      "code": "KM",
+      "name": "Comoros",
+      "calling_code": "+269",
+      "currency": "KMF",
+      "currencies": [
+        "KMF"
+      ],
+      "banks_available": true,
+      "bank_count": 2,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 2,
+      "verified_mobile_money_provider_count": 2,
+      "mobile_money_research_status": "verified",
+      "mobile_money_providers": [
+        "km-mvola",
+        "km-holo"
+      ]
+    },
+    {
+      "code": "LR",
+      "name": "Liberia",
+      "calling_code": "+231",
+      "currency": "LRD",
+      "currencies": [
+        "LRD",
+        "USD"
+      ],
+      "banks_available": true,
+      "bank_count": 5,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 2,
+      "verified_mobile_money_provider_count": 2,
+      "mobile_money_research_status": "verified",
+      "mobile_money_providers": [
+        "lr-mtn-momo",
+        "lr-orange-money"
+      ]
+    },
+    {
+      "code": "LS",
+      "name": "Lesotho",
+      "calling_code": "+266",
+      "currency": "LSL",
+      "currencies": [
+        "LSL",
+        "ZAR"
+      ],
+      "banks_available": true,
+      "bank_count": 3,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 3,
+      "verified_mobile_money_provider_count": 3,
+      "mobile_money_research_status": "verified",
+      "mobile_money_providers": [
+        "ls-mpesa",
+        "ls-ecocash",
+        "ls-mywallet"
+      ]
+    },
+    {
+      "code": "LY",
+      "name": "Libya",
+      "calling_code": "+218",
+      "currency": "LYD",
+      "currencies": [
+        "LYD"
+      ],
+      "banks_available": true,
+      "bank_count": 2,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 1,
+      "verified_mobile_money_provider_count": 1,
+      "mobile_money_research_status": "partial",
+      "mobile_money_providers": [
+        "ly-sadad"
+      ]
+    },
+    {
+      "code": "MA",
+      "name": "Morocco",
+      "calling_code": "+212",
+      "currency": "MAD",
+      "currencies": [
+        "MAD"
+      ],
+      "banks_available": true,
+      "bank_count": 3,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 3,
+      "verified_mobile_money_provider_count": 3,
+      "mobile_money_research_status": "verified",
+      "mobile_money_providers": [
+        "ma-orange-money",
+        "ma-al-barid-bank",
+        "ma-inwi-money"
+      ]
+    },
+    {
+      "code": "MG",
+      "name": "Madagascar",
+      "calling_code": "+261",
+      "currency": "MGA",
+      "currencies": [
+        "MGA"
+      ],
+      "banks_available": true,
+      "bank_count": 2,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 3,
+      "verified_mobile_money_provider_count": 3,
+      "mobile_money_research_status": "verified",
+      "mobile_money_providers": [
+        "mg-mvola",
+        "mg-orange-money",
+        "mg-airtel-money"
+      ]
+    },
+    {
+      "code": "ML",
+      "name": "Mali",
+      "calling_code": "+223",
+      "currency": "XOF",
+      "currencies": [
+        "XOF"
+      ],
+      "banks_available": true,
+      "bank_count": 5,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 4,
+      "verified_mobile_money_provider_count": 3,
+      "mobile_money_research_status": "verified",
+      "mobile_money_providers": [
+        "ml-orange-money",
+        "ml-moov-money",
+        "ml-wizall",
+        "ml-wave"
+      ]
+    },
+    {
+      "code": "MR",
+      "name": "Mauritania",
+      "calling_code": "+222",
+      "currency": "MRU",
+      "currencies": [
+        "MRU"
+      ],
+      "banks_available": true,
+      "bank_count": 2,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 3,
+      "verified_mobile_money_provider_count": 3,
+      "mobile_money_research_status": "verified",
+      "mobile_money_providers": [
+        "mr-bankily",
+        "mr-masrivi",
+        "mr-moov-money"
+      ]
+    },
+    {
+      "code": "MU",
+      "name": "Mauritius",
+      "calling_code": "+230",
+      "currency": "MUR",
+      "currencies": [
+        "MUR"
+      ],
+      "banks_available": true,
+      "bank_count": 3,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 1,
+      "verified_mobile_money_provider_count": 1,
+      "mobile_money_research_status": "verified",
+      "mobile_money_providers": [
+        "mu-myt-money"
+      ]
+    },
+    {
+      "code": "MW",
+      "name": "Malawi",
+      "calling_code": "+265",
+      "currency": "MWK",
+      "currencies": [
+        "MWK"
+      ],
+      "banks_available": true,
+      "bank_count": 3,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 2,
+      "verified_mobile_money_provider_count": 2,
+      "mobile_money_research_status": "verified",
+      "mobile_money_providers": [
+        "mw-airtel-money",
+        "mw-tnm-mpamba"
+      ]
+    },
+    {
+      "code": "MZ",
+      "name": "Mozambique",
+      "calling_code": "+258",
+      "currency": "MZN",
+      "currencies": [
+        "MZN"
+      ],
+      "banks_available": true,
+      "bank_count": 3,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 4,
+      "verified_mobile_money_provider_count": 4,
+      "mobile_money_research_status": "verified",
+      "mobile_money_providers": [
+        "mz-mpesa",
+        "mz-emola",
+        "mz-mkesh",
+        "mz-zeepay"
+      ]
+    },
+    {
+      "code": "NA",
+      "name": "Namibia",
+      "calling_code": "+264",
+      "currency": "NAD",
+      "currencies": [
+        "NAD",
+        "ZAR"
+      ],
+      "banks_available": true,
+      "bank_count": 3,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 1,
+      "verified_mobile_money_provider_count": 1,
+      "mobile_money_research_status": "partial",
+      "mobile_money_providers": [
+        "na-mtc-maris"
+      ]
+    },
+    {
+      "code": "NE",
+      "name": "Niger",
+      "calling_code": "+227",
+      "currency": "XOF",
+      "currencies": [
+        "XOF"
+      ],
+      "banks_available": true,
+      "bank_count": 5,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 3,
+      "verified_mobile_money_provider_count": 2,
+      "mobile_money_research_status": "verified",
+      "mobile_money_providers": [
+        "ne-zamani-cash",
+        "ne-airtel-money",
+        "ne-moov-money"
+      ]
+    },
+    {
+      "code": "NG",
+      "name": "Nigeria",
+      "calling_code": "+234",
+      "currency": "NGN",
+      "currencies": [
+        "NGN"
+      ],
+      "banks_available": true,
+      "bank_count": 24,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 3,
+      "verified_mobile_money_provider_count": 3,
+      "mobile_money_research_status": "verified",
+      "mobile_money_providers": [
+        "ng-mtn-momo",
+        "ng-smartcash",
+        "ng-palmpay"
+      ]
+    },
+    {
+      "code": "RW",
+      "name": "Rwanda",
+      "calling_code": "+250",
+      "currency": "RWF",
+      "currencies": [
+        "RWF"
+      ],
+      "banks_available": true,
+      "bank_count": 5,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 2,
+      "verified_mobile_money_provider_count": 2,
+      "mobile_money_research_status": "verified",
+      "mobile_money_providers": [
+        "rw-mtn-momo",
+        "rw-airtel-money"
+      ]
+    },
+    {
+      "code": "SC",
+      "name": "Seychelles",
+      "calling_code": "+248",
+      "currency": "SCR",
+      "currencies": [
+        "SCR"
+      ],
+      "banks_available": true,
+      "bank_count": 3,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 1,
+      "verified_mobile_money_provider_count": 1,
+      "mobile_money_research_status": "verified",
+      "mobile_money_providers": [
+        "sc-airtel-money"
+      ]
+    },
+    {
+      "code": "SD",
+      "name": "Sudan",
+      "calling_code": "+249",
+      "currency": "SDG",
+      "currencies": [
+        "SDG"
+      ],
+      "banks_available": true,
+      "bank_count": 2,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 2,
+      "verified_mobile_money_provider_count": 1,
+      "mobile_money_research_status": "partial",
+      "mobile_money_providers": [
+        "sd-bede",
+        "sd-mtn-momo"
+      ]
+    },
+    {
+      "code": "SL",
+      "name": "Sierra Leone",
+      "calling_code": "+232",
+      "currency": "SLE",
+      "currencies": [
+        "SLE"
+      ],
+      "banks_available": true,
+      "bank_count": 6,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 3,
+      "verified_mobile_money_provider_count": 3,
+      "mobile_money_research_status": "verified",
+      "mobile_money_providers": [
+        "sl-orange-money",
+        "sl-afrimoney",
+        "sl-zeepay"
+      ]
+    },
+    {
+      "code": "SN",
+      "name": "Senegal",
+      "calling_code": "+221",
+      "currency": "XOF",
+      "currencies": [
+        "XOF"
+      ],
+      "banks_available": true,
+      "bank_count": 9,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 4,
+      "verified_mobile_money_provider_count": 4,
+      "mobile_money_research_status": "verified",
+      "mobile_money_providers": [
+        "sn-orange-money",
+        "sn-wave",
+        "sn-mixx-by-yas",
+        "sn-wizall"
+      ]
+    },
+    {
+      "code": "SO",
+      "name": "Somalia",
+      "calling_code": "+252",
+      "currency": "SOS",
+      "currencies": [
+        "SOS",
+        "USD"
+      ],
+      "banks_available": true,
+      "bank_count": 2,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 3,
+      "verified_mobile_money_provider_count": 2,
+      "mobile_money_research_status": "verified",
+      "mobile_money_providers": [
+        "so-evc-plus",
+        "so-zaad",
+        "so-sahal"
+      ]
+    },
+    {
+      "code": "SS",
+      "name": "South Sudan",
+      "calling_code": "+211",
+      "currency": "SSP",
+      "currencies": [
+        "SSP"
+      ],
+      "banks_available": true,
+      "bank_count": 2,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 2,
+      "verified_mobile_money_provider_count": 2,
+      "mobile_money_research_status": "verified",
+      "mobile_money_providers": [
+        "ss-mtn-momo",
+        "ss-mgurush"
+      ]
+    },
+    {
+      "code": "ST",
+      "name": "São Tomé and Príncipe",
+      "calling_code": "+239",
+      "currency": "STN",
+      "currencies": [
+        "STN"
+      ],
+      "banks_available": true,
+      "bank_count": 3,
+      "mobile_money_available": false,
+      "mobile_money_provider_count": 0,
+      "verified_mobile_money_provider_count": 0,
+      "mobile_money_research_status": "requires_further_research",
+      "mobile_money_providers": []
+    },
+    {
+      "code": "SZ",
+      "name": "Eswatini",
+      "calling_code": "+268",
+      "currency": "SZL",
+      "currencies": [
+        "SZL",
+        "ZAR"
+      ],
+      "banks_available": true,
+      "bank_count": 3,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 1,
+      "verified_mobile_money_provider_count": 1,
+      "mobile_money_research_status": "verified",
+      "mobile_money_providers": [
+        "sz-mtn-momo"
+      ]
+    },
+    {
+      "code": "TD",
+      "name": "Chad",
+      "calling_code": "+235",
+      "currency": "XAF",
+      "currencies": [
+        "XAF"
+      ],
+      "banks_available": true,
+      "bank_count": 4,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 2,
+      "verified_mobile_money_provider_count": 2,
+      "mobile_money_research_status": "verified",
+      "mobile_money_providers": [
+        "td-airtel-money",
+        "td-konoom"
+      ]
+    },
+    {
+      "code": "TG",
+      "name": "Togo",
+      "calling_code": "+228",
+      "currency": "XOF",
+      "currencies": [
+        "XOF"
+      ],
+      "banks_available": true,
+      "bank_count": 6,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 2,
+      "verified_mobile_money_provider_count": 1,
+      "mobile_money_research_status": "verified",
+      "mobile_money_providers": [
+        "tg-mixx-by-yas",
+        "tg-flooz"
+      ]
+    },
+    {
+      "code": "TN",
+      "name": "Tunisia",
+      "calling_code": "+216",
+      "currency": "TND",
+      "currencies": [
+        "TND"
+      ],
+      "banks_available": true,
+      "bank_count": 3,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 3,
+      "verified_mobile_money_provider_count": 3,
+      "mobile_money_research_status": "verified",
+      "mobile_money_providers": [
+        "tn-d17",
+        "tn-edinar",
+        "tn-orange-money"
+      ]
+    },
+    {
+      "code": "TZ",
+      "name": "Tanzania",
+      "calling_code": "+255",
+      "currency": "TZS",
+      "currencies": [
+        "TZS"
+      ],
+      "banks_available": true,
+      "bank_count": 5,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 5,
+      "verified_mobile_money_provider_count": 5,
+      "mobile_money_research_status": "verified",
+      "mobile_money_providers": [
+        "tz-mpesa",
+        "tz-mixx-by-yas",
+        "tz-airtel-money",
+        "tz-halopesa",
+        "tz-tpesa"
+      ]
+    },
+    {
+      "code": "UG",
+      "name": "Uganda",
+      "calling_code": "+256",
+      "currency": "UGX",
+      "currencies": [
+        "UGX"
+      ],
+      "banks_available": true,
+      "bank_count": 5,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 3,
+      "verified_mobile_money_provider_count": 3,
+      "mobile_money_research_status": "verified",
+      "mobile_money_providers": [
+        "ug-mtn-momo",
+        "ug-airtel-money",
+        "ug-wave"
+      ]
+    },
+    {
+      "code": "ZA",
+      "name": "South Africa",
+      "calling_code": "+27",
+      "currency": "ZAR",
+      "currencies": [
+        "ZAR"
+      ],
+      "banks_available": true,
+      "bank_count": 5,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 1,
+      "verified_mobile_money_provider_count": 1,
+      "mobile_money_research_status": "verified",
+      "mobile_money_providers": [
+        "za-mtn-momo"
+      ]
+    },
+    {
+      "code": "ZM",
+      "name": "Zambia",
+      "calling_code": "+260",
+      "currency": "ZMW",
+      "currencies": [
+        "ZMW"
+      ],
+      "banks_available": true,
+      "bank_count": 4,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 4,
+      "verified_mobile_money_provider_count": 4,
+      "mobile_money_research_status": "verified",
+      "mobile_money_providers": [
+        "zm-mtn-momo",
+        "zm-airtel-money",
+        "zm-zamtel-money",
+        "zm-zeepay"
+      ]
+    },
+    {
+      "code": "ZW",
+      "name": "Zimbabwe",
+      "calling_code": "+263",
+      "currency": "ZWG",
+      "currencies": [
+        "ZWG",
+        "USD"
+      ],
+      "banks_available": true,
+      "bank_count": 2,
+      "mobile_money_available": true,
+      "mobile_money_provider_count": 1,
+      "verified_mobile_money_provider_count": 1,
+      "mobile_money_research_status": "verified",
+      "mobile_money_providers": [
+        "zw-ecocash"
+      ]
+    }
+  ]
+}

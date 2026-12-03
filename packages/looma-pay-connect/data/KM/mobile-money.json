@@ -1,0 +1,69 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "KM",
+  "country_name": "Comoros",
+  "currencies": [
+    "KMF"
+  ],
+  "mobile_money_available": true,
+  "research_status": "verified",
+  "last_verified_at": "2026-12-02",
+  "providers": [
+    {
+      "id": "km-mvola",
+      "name": "MVola",
+      "brand": "MVola",
+      "operator": "Telma Comores (AXIAN Telecom)",
+      "country": "KM",
+      "country_name": "Comoros",
+      "category": "mobile_money",
+      "currency": "KMF",
+      "website": "https://www.axian-telecom.com",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://www.axian-telecom.com",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "notes": "MVola mobile money service operating in Comoros."
+    },
+    {
+      "id": "km-holo",
+      "name": "Holo",
+      "brand": "Holo",
+      "operator": "Banque de Développement des Comores (BDC)",
+      "country": "KM",
+      "country_name": "Comoros",
+      "category": "bank_wallet",
+      "currency": "KMF",
+      "website": "https://holobdc.com",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://holobdc.com",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "notes": "Bank-led mobile wallet operated by BDC."
+    }
+  ]
+}

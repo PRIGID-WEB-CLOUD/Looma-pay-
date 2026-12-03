@@ -1,0 +1,150 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "GH",
+  "country_name": "Ghana",
+  "currencies": [
+    "GHS"
+  ],
+  "mobile_money_available": true,
+  "research_status": "verified",
+  "last_verified_at": "2026-12-02",
+  "providers": [
+    {
+      "id": "gh-mtn-momo",
+      "name": "MTN MoMo",
+      "brand": "MTN",
+      "operator": "MobileMoney Limited (MTN Ghana)",
+      "country": "GH",
+      "country_name": "Ghana",
+      "category": "mobile_money",
+      "currency": "GHS",
+      "website": "https://mtn.com.gh",
+      "api_documentation_url": "https://momodeveloper.mtn.com",
+      "integration_status": "connector_built",
+      "supported_operations": [
+        "collect",
+        "disburse",
+        "balance_inquiry",
+        "transaction_status"
+      ],
+      "capabilities": {
+        "collect": true,
+        "disburse": true,
+        "balance_inquiry": true,
+        "transaction_status": true,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://momodeveloper.mtn.com",
+        "source_type": "official_api_docs",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "msisdn_prefixes": [
+        "24",
+        "25",
+        "53",
+        "54",
+        "55",
+        "59"
+      ],
+      "ussd_code": "*170#"
+    },
+    {
+      "id": "gh-telecel-cash",
+      "name": "Telecel Cash",
+      "brand": "Telecel",
+      "operator": "Telecel Ghana",
+      "country": "GH",
+      "country_name": "Ghana",
+      "category": "mobile_money",
+      "currency": "GHS",
+      "website": "https://telecel.com.gh",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://telecel.com.gh",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "notes": "Formerly Vodafone Cash Ghana.",
+      "msisdn_prefixes": [
+        "20",
+        "50"
+      ],
+      "ussd_code": "*110#"
+    },
+    {
+      "id": "gh-at-money",
+      "name": "AT Money",
+      "brand": "AT",
+      "operator": "AT Ghana",
+      "country": "GH",
+      "country_name": "Ghana",
+      "category": "mobile_money",
+      "currency": "GHS",
+      "website": "https://www.at.com.gh",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://www.at.com.gh",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "notes": "Formerly AirtelTigo Money.",
+      "msisdn_prefixes": [
+        "26",
+        "27",
+        "56",
+        "57"
+      ],
+      "ussd_code": "*110#"
+    },
+    {
+      "id": "gh-zeepay",
+      "name": "Zeepay",
+      "brand": "Zeepay",
+      "operator": "Zeepay Ghana Limited",
+      "country": "GH",
+      "country_name": "Ghana",
+      "category": "payment_service",
+      "currency": "GHS",
+      "website": "https://www.myzeepay.com",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://www.myzeepay.com",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "notes": "Bank of Ghana licensed Dedicated Electronic Money Issuer (DEMI)."
+    }
+  ]
+}

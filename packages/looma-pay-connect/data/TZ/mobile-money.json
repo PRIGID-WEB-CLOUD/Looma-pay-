@@ -1,0 +1,179 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "TZ",
+  "country_name": "Tanzania",
+  "currencies": [
+    "TZS"
+  ],
+  "mobile_money_available": true,
+  "research_status": "verified",
+  "last_verified_at": "2026-12-02",
+  "providers": [
+    {
+      "id": "tz-mpesa",
+      "name": "M-Pesa",
+      "brand": "M-Pesa",
+      "operator": "Vodacom Tanzania PLC",
+      "country": "TZ",
+      "country_name": "Tanzania",
+      "category": "mobile_money",
+      "currency": "TZS",
+      "website": "https://vodacom.co.tz",
+      "api_documentation_url": "https://openapiportal.m-pesa.com",
+      "integration_status": "api_available",
+      "supported_operations": [
+        "collect",
+        "disburse",
+        "transaction_status",
+        "refund"
+      ],
+      "capabilities": {
+        "collect": true,
+        "disburse": true,
+        "balance_inquiry": null,
+        "transaction_status": true,
+        "refund": true
+      },
+      "verification": {
+        "source_url": "https://openapiportal.m-pesa.com",
+        "source_type": "official_api_docs",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "msisdn_prefixes": [
+        "74",
+        "75",
+        "76"
+      ],
+      "ussd_code": "*150*00#"
+    },
+    {
+      "id": "tz-mixx-by-yas",
+      "name": "Mixx by Yas",
+      "brand": "Yas",
+      "operator": "Yas Tanzania (AXIAN Telecom)",
+      "country": "TZ",
+      "country_name": "Tanzania",
+      "category": "mobile_money",
+      "currency": "TZS",
+      "website": "https://mixx.co.tz",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://mixx.co.tz",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "notes": "Formerly Tigo Pesa; unified under the Mixx by Yas brand.",
+      "msisdn_prefixes": [
+        "65",
+        "67",
+        "77"
+      ],
+      "ussd_code": "*150*01#"
+    },
+    {
+      "id": "tz-airtel-money",
+      "name": "Airtel Money",
+      "brand": "Airtel",
+      "operator": "Airtel Tanzania",
+      "country": "TZ",
+      "country_name": "Tanzania",
+      "category": "mobile_money",
+      "currency": "TZS",
+      "website": "https://www.airtel.co.tz",
+      "api_documentation_url": "https://developers.airtel.africa",
+      "integration_status": "connector_built",
+      "supported_operations": [
+        "collect",
+        "disburse",
+        "balance_inquiry",
+        "transaction_status",
+        "refund"
+      ],
+      "capabilities": {
+        "collect": true,
+        "disburse": true,
+        "balance_inquiry": true,
+        "transaction_status": true,
+        "refund": true
+      },
+      "verification": {
+        "source_url": "https://developers.airtel.africa",
+        "source_type": "official_api_docs",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "msisdn_prefixes": [
+        "68",
+        "69",
+        "78"
+      ],
+      "ussd_code": "*150*60#"
+    },
+    {
+      "id": "tz-halopesa",
+      "name": "HaloPesa",
+      "brand": "Halotel",
+      "operator": "Viettel Tanzania (Halotel)",
+      "country": "TZ",
+      "country_name": "Tanzania",
+      "category": "mobile_money",
+      "currency": "TZS",
+      "website": "https://www.halopesa.co.tz",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://www.halopesa.co.tz",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      }
+    },
+    {
+      "id": "tz-tpesa",
+      "name": "T-Pesa",
+      "brand": "TTCL",
+      "operator": "Tanzania Telecommunications Corporation (TTCL)",
+      "country": "TZ",
+      "country_name": "Tanzania",
+      "category": "mobile_money",
+      "currency": "TZS",
+      "website": "https://www.ttcl.co.tz",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://www.ttcl.co.tz",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "notes": "State-owned mobile money service, also accessed via the TTCL Pesa app."
+    }
+  ]
+}

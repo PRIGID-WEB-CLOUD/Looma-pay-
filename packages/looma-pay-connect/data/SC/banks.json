@@ -1,0 +1,28 @@
+{
+  "$schema": "../../schema/banks-file.schema.json",
+  "country": "SC",
+  "banks": [
+    {
+      "name": "Nouvobanq",
+      "code": "NOVHSCSC",
+      "slug": "nouvobanq",
+      "short_name": "Nouvobanq",
+      "type": "commercial"
+    },
+    {
+      "name": "MCB Seychelles",
+      "code": "MCBLSCSC",
+      "slug": "mcb-seychelles",
+      "short_name": "MCB Seychelles",
+      "type": "commercial"
+    },
+    {
+      "name": "Absa Bank Seychelles",
+      "code": "BARCSCSC",
+      "slug": "absa-bank-seychelles",
+      "short_name": "Absa Seychelles",
+      "brand_slug": "absa",
+      "type": "commercial"
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "$schema": "../../schema/banks-file.schema.json",
+  "country": "MG",
+  "banks": [
+    {
+      "name": "BNI Madagascar",
+      "code": "CLMDMGMG",
+      "slug": "bni-madagascar",
+      "short_name": "BNI",
+      "type": "commercial",
+      "aliases": [
+        "BNI"
+      ]
+    },
+    {
+      "name": "Bank of Africa Madagascar",
+      "code": "AFRIMGMG",
+      "slug": "bank-of-africa-madagascar",
+      "short_name": "BOA Madagascar",
+      "type": "commercial",
+      "aliases": [
+        "BOA"
+      ]
+    }
+  ]
+}

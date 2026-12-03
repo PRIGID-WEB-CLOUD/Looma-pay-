@@ -1,0 +1,42 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "DZ",
+  "country_name": "Algeria",
+  "currencies": [
+    "DZD"
+  ],
+  "mobile_money_available": true,
+  "research_status": "partial",
+  "last_verified_at": "2026-12-02",
+  "notes": "Algeria operates a predominantly bank-led and postal electronic payment ecosystem (GIE Monétique and Algérie Poste). Telecom-led mobile money remains limited.",
+  "providers": [
+    {
+      "id": "dz-baridimob",
+      "name": "BaridiMob",
+      "brand": "Algérie Poste",
+      "operator": "Algérie Poste",
+      "country": "DZ",
+      "country_name": "Algeria",
+      "category": "bank_wallet",
+      "currency": "DZD",
+      "website": "https://www.poste.dz",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://www.poste.dz",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "notes": "State postal mobile banking and digital wallet service."
+    }
+  ]
+}

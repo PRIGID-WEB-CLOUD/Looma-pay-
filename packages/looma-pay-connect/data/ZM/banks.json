@@ -1,0 +1,43 @@
+{
+  "country": "ZM",
+  "banks": [
+    {
+      "name": "Absa Bank Zambia PLC",
+      "code": "BARCZMLX",
+      "slug": "absa-bank-zambia",
+      "brand_slug": "absa",
+      "short_name": "Absa",
+      "website": "https://www.absa.co.zm",
+      "type": "commercial",
+      "aliases": ["absa zambia", "barclays zambia"]
+    },
+    {
+      "name": "First National Bank Zambia",
+      "code": "FIRNZMLX",
+      "slug": "fnb-zambia",
+      "brand_slug": "fnb",
+      "short_name": "FNB",
+      "website": "https://www.fnbzambia.co.zm",
+      "type": "commercial",
+      "aliases": ["fnb", "fnb zambia"]
+    },
+    {
+      "name": "Stanbic Bank Zambia Limited",
+      "code": "SBICZMLX",
+      "slug": "stanbic-bank-zambia",
+      "short_name": "Stanbic",
+      "website": "https://www.stanbicbank.co.zm",
+      "type": "commercial",
+      "aliases": ["stanbic zambia", "standard bank zambia"]
+    },
+    {
+      "name": "Zambia National Commercial Bank",
+      "code": "ZNCOZMLU",
+      "slug": "zanaco",
+      "short_name": "Zanaco",
+      "website": "https://www.zanaco.co.zm",
+      "type": "commercial",
+      "aliases": ["zanaco", "zanaco bank"]
+    }
+  ]
+}

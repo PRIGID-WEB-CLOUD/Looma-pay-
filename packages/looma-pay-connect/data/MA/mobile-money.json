@@ -1,0 +1,95 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "MA",
+  "country_name": "Morocco",
+  "currencies": [
+    "MAD"
+  ],
+  "mobile_money_available": true,
+  "research_status": "verified",
+  "last_verified_at": "2026-12-02",
+  "providers": [
+    {
+      "id": "ma-orange-money",
+      "name": "Orange Money",
+      "brand": "Orange",
+      "operator": "Orange Maroc (Orange Money Maroc)",
+      "country": "MA",
+      "country_name": "Morocco",
+      "category": "mobile_money",
+      "currency": "MAD",
+      "website": "https://www.orange.ma",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://www.orange.ma",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "ma-al-barid-bank",
+      "name": "Barid Bank Mobile",
+      "brand": "Al Barid Bank",
+      "operator": "Al Barid Bank",
+      "country": "MA",
+      "country_name": "Morocco",
+      "category": "bank_wallet",
+      "currency": "MAD",
+      "website": "https://www.albaridbank.ma",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://www.albaridbank.ma",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "notes": "Bank-led mobile banking and wallet service."
+    },
+    {
+      "id": "ma-inwi-money",
+      "name": "Inwi Money",
+      "brand": "Inwi",
+      "operator": "Inwi (Wana Corporate)",
+      "country": "MA",
+      "country_name": "Morocco",
+      "category": "mobile_money",
+      "currency": "MAD",
+      "website": "https://www.inwi.ma",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://www.inwi.ma",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "high"
+      }
+    }
+  ]
+}

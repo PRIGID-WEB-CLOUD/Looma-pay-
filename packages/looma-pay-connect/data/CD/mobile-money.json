@@ -1,0 +1,163 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "CD",
+  "country_name": "Democratic Republic of the Congo",
+  "currencies": [
+    "CDF",
+    "USD"
+  ],
+  "mobile_money_available": true,
+  "research_status": "verified",
+  "last_verified_at": "2026-12-02",
+  "providers": [
+    {
+      "id": "cd-mpesa",
+      "name": "M-Pesa",
+      "brand": "M-Pesa",
+      "operator": "Vodacash (Vodacom Congo)",
+      "country": "CD",
+      "country_name": "Democratic Republic of the Congo",
+      "category": "mobile_money",
+      "currency": "CDF",
+      "supported_currencies": [
+        "CDF",
+        "USD"
+      ],
+      "website": "https://www.vodacom.cd",
+      "api_documentation_url": "https://openapiportal.m-pesa.com",
+      "integration_status": "api_available",
+      "supported_operations": [
+        "collect",
+        "disburse",
+        "transaction_status",
+        "refund"
+      ],
+      "capabilities": {
+        "collect": true,
+        "disburse": true,
+        "balance_inquiry": null,
+        "transaction_status": true,
+        "refund": true
+      },
+      "verification": {
+        "source_url": "https://openapiportal.m-pesa.com",
+        "source_type": "official_api_docs",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "msisdn_prefixes": [
+        "81",
+        "82"
+      ]
+    },
+    {
+      "id": "cd-airtel-money",
+      "name": "Airtel Money",
+      "brand": "Airtel",
+      "operator": "Airtel Congo RDC",
+      "country": "CD",
+      "country_name": "Democratic Republic of the Congo",
+      "category": "mobile_money",
+      "currency": "CDF",
+      "supported_currencies": [
+        "CDF",
+        "USD"
+      ],
+      "website": "https://www.airtel.cd",
+      "api_documentation_url": "https://developers.airtel.africa",
+      "integration_status": "connector_built",
+      "supported_operations": [
+        "collect",
+        "disburse",
+        "balance_inquiry",
+        "transaction_status",
+        "refund"
+      ],
+      "capabilities": {
+        "collect": true,
+        "disburse": true,
+        "balance_inquiry": true,
+        "transaction_status": true,
+        "refund": true
+      },
+      "verification": {
+        "source_url": "https://developers.airtel.africa",
+        "source_type": "official_api_docs",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "msisdn_prefixes": [
+        "97",
+        "98",
+        "99"
+      ]
+    },
+    {
+      "id": "cd-orange-money",
+      "name": "Orange Money",
+      "brand": "Orange",
+      "operator": "Orange RDC",
+      "country": "CD",
+      "country_name": "Democratic Republic of the Congo",
+      "category": "mobile_money",
+      "currency": "CDF",
+      "supported_currencies": [
+        "CDF",
+        "USD"
+      ],
+      "website": "https://www.orange.cd",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://www.orange.cd",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "high"
+      },
+      "msisdn_prefixes": [
+        "84",
+        "85",
+        "89"
+      ]
+    },
+    {
+      "id": "cd-afrimoney",
+      "name": "Afrimoney",
+      "brand": "Africell",
+      "operator": "Africell RDC",
+      "country": "CD",
+      "country_name": "Democratic Republic of the Congo",
+      "category": "mobile_money",
+      "currency": "CDF",
+      "supported_currencies": [
+        "CDF",
+        "USD"
+      ],
+      "website": "https://www.africell.com/afrimoney",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://www.africell.com/afrimoney",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      }
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "$schema": "../../schema/banks-file.schema.json",
+  "country": "GW",
+  "banks": [
+    {
+      "name": "Banco da Africa Ocidental",
+      "code": "BAOBGWGW",
+      "slug": "banco-da-africa-ocidental",
+      "short_name": "BAO",
+      "type": "commercial",
+      "aliases": [
+        "BAO"
+      ]
+    },
+    {
+      "name": "Ecobank Guinea-Bissau",
+      "code": "ECOCGWGW",
+      "slug": "ecobank-guinea-bissau",
+      "short_name": "Ecobank",
+      "brand_slug": "ecobank",
+      "type": "commercial"
+    },
+    {
+      "name": "Banque Atlantique Guinee-Bissau",
+      "code": "ATGWGWGW",
+      "slug": "banque-atlantique-guinea-bissau",
+      "short_name": "Banque Atlantique",
+      "type": "commercial"
+    },
+    {
+      "name": "Orabank Guinea-Bissau",
+      "code": "ORBKGWGW",
+      "slug": "orabank-guinea-bissau",
+      "short_name": "Orabank",
+      "type": "commercial"
+    }
+  ]
+}

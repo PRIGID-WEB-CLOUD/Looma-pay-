@@ -1,0 +1,23 @@
+{
+  "$schema": "../../schema/banks-file.schema.json",
+  "country": "SO",
+  "banks": [
+    {
+      "name": "Salaam Somali Bank",
+      "code": "SSBMSOSM",
+      "slug": "salaam-somali-bank",
+      "short_name": "Salaam Somali Bank",
+      "type": "islamic"
+    },
+    {
+      "name": "International Bank of Somalia",
+      "code": "IBOSSOSM",
+      "slug": "international-bank-of-somalia",
+      "short_name": "IBS Bank",
+      "type": "islamic",
+      "aliases": [
+        "IBS"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,87 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "TG",
+  "country_name": "Togo",
+  "currencies": [
+    "XOF"
+  ],
+  "mobile_money_available": true,
+  "research_status": "verified",
+  "last_verified_at": "2026-12-02",
+  "providers": [
+    {
+      "id": "tg-mixx-by-yas",
+      "name": "Mixx by Yas",
+      "brand": "Yas",
+      "operator": "Yas Togo (AXIAN Telecom)",
+      "country": "TG",
+      "country_name": "Togo",
+      "category": "mobile_money",
+      "currency": "XOF",
+      "website": "https://www.axian-telecom.com",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://www.axian-telecom.com",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "notes": "Formerly TMoney by Togocom; unified under the Mixx by Yas brand.",
+      "msisdn_prefixes": [
+        "70",
+        "71",
+        "72",
+        "73",
+        "90",
+        "91",
+        "92",
+        "93"
+      ]
+    },
+    {
+      "id": "tg-flooz",
+      "name": "Flooz",
+      "brand": "Moov",
+      "operator": "Moov Africa Togo",
+      "country": "TG",
+      "country_name": "Togo",
+      "category": "mobile_money",
+      "currency": "XOF",
+      "website": null,
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": null,
+        "source_type": null,
+        "last_verified_at": null,
+        "confidence": "medium"
+      },
+      "notes": "Mobile money service operated by Moov Africa Togo; dedicated product URL pending verification.",
+      "msisdn_prefixes": [
+        "78",
+        "79",
+        "96",
+        "97",
+        "98",
+        "99"
+      ]
+    }
+  ]
+}

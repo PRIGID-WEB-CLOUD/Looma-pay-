@@ -1,0 +1,40 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "MU",
+  "country_name": "Mauritius",
+  "currencies": [
+    "MUR"
+  ],
+  "mobile_money_available": true,
+  "research_status": "verified",
+  "last_verified_at": "2026-12-02",
+  "providers": [
+    {
+      "id": "mu-myt-money",
+      "name": "my.t money",
+      "brand": "my.t",
+      "operator": "Mauritius Telecom",
+      "country": "MU",
+      "country_name": "Mauritius",
+      "category": "mobile_money",
+      "currency": "MUR",
+      "website": "https://www.myt.mu",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://www.myt.mu",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      }
+    }
+  ]
+}

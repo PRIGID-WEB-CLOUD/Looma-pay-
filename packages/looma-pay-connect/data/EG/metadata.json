@@ -1,0 +1,19 @@
+{
+  "country": "EG",
+  "country_name": "Egypt",
+  "currency": "EGP",
+  "currencies": [
+    "EGP"
+  ],
+  "central_bank": "Central Bank of Egypt",
+  "last_updated": "2026-04-01",
+  "banks_available": true,
+  "mobile_money": {
+    "available": true,
+    "provider_count": 3,
+    "verified_provider_count": 2,
+    "last_verified_at": "2026-12-02",
+    "research_status": "verified"
+  },
+  "calling_code": "+20"
+}

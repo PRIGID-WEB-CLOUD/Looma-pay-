@@ -1,0 +1,147 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "BJ",
+  "country_name": "Benin",
+  "currencies": [
+    "XOF"
+  ],
+  "mobile_money_available": true,
+  "research_status": "verified",
+  "last_verified_at": "2026-12-02",
+  "providers": [
+    {
+      "id": "bj-mtn-momo",
+      "name": "MTN MoMo",
+      "brand": "MTN",
+      "operator": "MTN Benin",
+      "country": "BJ",
+      "country_name": "Benin",
+      "category": "mobile_money",
+      "currency": "XOF",
+      "website": "https://www.mtn.bj",
+      "api_documentation_url": "https://momodeveloper.mtn.com",
+      "integration_status": "connector_built",
+      "supported_operations": [
+        "collect",
+        "disburse",
+        "balance_inquiry",
+        "transaction_status"
+      ],
+      "capabilities": {
+        "collect": true,
+        "disburse": true,
+        "balance_inquiry": true,
+        "transaction_status": true,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://momodeveloper.mtn.com",
+        "source_type": "official_api_docs",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "msisdn_prefixes": [
+        "0196",
+        "0197",
+        "0166",
+        "0167",
+        "0150",
+        "0151",
+        "0152",
+        "0153",
+        "0154",
+        "0156",
+        "0157",
+        "0159",
+        "96",
+        "97",
+        "66",
+        "67"
+      ]
+    },
+    {
+      "id": "bj-moov-money",
+      "name": "Moov Money",
+      "brand": "Moov",
+      "operator": "Moov Africa Benin",
+      "country": "BJ",
+      "country_name": "Benin",
+      "category": "mobile_money",
+      "currency": "XOF",
+      "website": "https://www.moov-africa.bj",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://www.moov-africa.bj",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "msisdn_prefixes": [
+        "0194",
+        "0195",
+        "0198",
+        "0199",
+        "0160",
+        "0164",
+        "0165",
+        "0168",
+        "0169",
+        "94",
+        "95",
+        "98",
+        "99",
+        "60",
+        "64",
+        "65"
+      ]
+    },
+    {
+      "id": "bj-celtiis-cash",
+      "name": "Celtiis Cash",
+      "brand": "Celtiis",
+      "operator": "SBIN (Celtiis Benin)",
+      "country": "BJ",
+      "country_name": "Benin",
+      "category": "mobile_money",
+      "currency": "XOF",
+      "website": "https://www.celtiis.bj",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://www.celtiis.bj",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "msisdn_prefixes": [
+        "0140",
+        "0141",
+        "0142",
+        "0143",
+        "0144",
+        "40",
+        "41",
+        "42",
+        "43",
+        "44"
+      ]
+    }
+  ]
+}

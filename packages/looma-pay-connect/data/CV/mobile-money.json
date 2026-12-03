@@ -1,0 +1,13 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "CV",
+  "country_name": "Cabo Verde",
+  "currencies": [
+    "CVE"
+  ],
+  "mobile_money_available": false,
+  "research_status": "requires_further_research",
+  "last_verified_at": "2026-12-02",
+  "notes": "Digital payments in Cabo Verde are primarily bank-led and routed via SISP. No standalone telecom mobile-money operator has been verified.",
+  "providers": []
+}

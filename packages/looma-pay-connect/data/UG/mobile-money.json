@@ -1,0 +1,124 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "UG",
+  "country_name": "Uganda",
+  "currencies": [
+    "UGX"
+  ],
+  "mobile_money_available": true,
+  "research_status": "verified",
+  "last_verified_at": "2026-12-02",
+  "providers": [
+    {
+      "id": "ug-mtn-momo",
+      "name": "MTN MoMo",
+      "brand": "MTN",
+      "operator": "MTN Mobile Money Uganda Limited",
+      "country": "UG",
+      "country_name": "Uganda",
+      "category": "mobile_money",
+      "currency": "UGX",
+      "website": "https://www.mtn.co.ug",
+      "api_documentation_url": "https://momodeveloper.mtn.com",
+      "integration_status": "connector_built",
+      "supported_operations": [
+        "collect",
+        "disburse",
+        "balance_inquiry",
+        "transaction_status"
+      ],
+      "capabilities": {
+        "collect": true,
+        "disburse": true,
+        "balance_inquiry": true,
+        "transaction_status": true,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://momodeveloper.mtn.com",
+        "source_type": "official_api_docs",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "msisdn_prefixes": [
+        "76",
+        "77",
+        "78",
+        "79"
+      ],
+      "ussd_code": "*165#"
+    },
+    {
+      "id": "ug-airtel-money",
+      "name": "Airtel Money",
+      "brand": "Airtel",
+      "operator": "Airtel Mobile Commerce Uganda Limited",
+      "country": "UG",
+      "country_name": "Uganda",
+      "category": "mobile_money",
+      "currency": "UGX",
+      "website": "https://www.airtel.co.ug",
+      "api_documentation_url": "https://developers.airtel.africa",
+      "integration_status": "connector_built",
+      "supported_operations": [
+        "collect",
+        "disburse",
+        "balance_inquiry",
+        "transaction_status",
+        "refund"
+      ],
+      "capabilities": {
+        "collect": true,
+        "disburse": true,
+        "balance_inquiry": true,
+        "transaction_status": true,
+        "refund": true
+      },
+      "verification": {
+        "source_url": "https://developers.airtel.africa",
+        "source_type": "official_api_docs",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "msisdn_prefixes": [
+        "70",
+        "74",
+        "75"
+      ],
+      "ussd_code": "*185#"
+    },
+    {
+      "id": "ug-wave",
+      "name": "Wave",
+      "brand": "Wave",
+      "operator": "Wave Uganda",
+      "country": "UG",
+      "country_name": "Uganda",
+      "category": "digital_wallet",
+      "currency": "UGX",
+      "website": "https://www.wave.com",
+      "api_documentation_url": "https://docs.wave.com",
+      "integration_status": "connector_built",
+      "supported_operations": [
+        "collect",
+        "disburse",
+        "balance_inquiry",
+        "transaction_status",
+        "refund"
+      ],
+      "capabilities": {
+        "collect": true,
+        "disburse": true,
+        "balance_inquiry": true,
+        "transaction_status": true,
+        "refund": true
+      },
+      "verification": {
+        "source_url": "https://docs.wave.com",
+        "source_type": "official_api_docs",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      }
+    }
+  ]
+}

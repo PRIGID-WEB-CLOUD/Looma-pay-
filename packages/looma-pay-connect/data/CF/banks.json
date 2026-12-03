@@ -1,0 +1,31 @@
+{
+  "$schema": "../../schema/banks-file.schema.json",
+  "country": "CF",
+  "banks": [
+    {
+      "name": "Ecobank Centrafrique",
+      "code": "ECOCCFCF",
+      "slug": "ecobank-centrafrique",
+      "short_name": "Ecobank",
+      "brand_slug": "ecobank",
+      "type": "commercial"
+    },
+    {
+      "name": "BGFIBank Centrafrique",
+      "code": "BGFICFCF",
+      "slug": "bgfibank-centrafrique",
+      "short_name": "BGFIBank",
+      "type": "commercial"
+    },
+    {
+      "name": "Banque Populaire Maroco-Centrafricaine",
+      "code": "BPMCCFCF",
+      "slug": "bpmc-centrafrique",
+      "short_name": "BPMC",
+      "type": "commercial",
+      "aliases": [
+        "BPMC"
+      ]
+    }
+  ]
+}

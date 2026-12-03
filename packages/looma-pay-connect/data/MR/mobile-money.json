@@ -1,0 +1,94 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "MR",
+  "country_name": "Mauritania",
+  "currencies": [
+    "MRU"
+  ],
+  "mobile_money_available": true,
+  "research_status": "verified",
+  "last_verified_at": "2026-12-02",
+  "providers": [
+    {
+      "id": "mr-bankily",
+      "name": "Bankily",
+      "brand": "Bankily",
+      "operator": "Banque Populaire de Mauritanie (BPM)",
+      "country": "MR",
+      "country_name": "Mauritania",
+      "category": "bank_wallet",
+      "currency": "MRU",
+      "website": "https://www.bankily.mr",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://www.bankily.mr",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      }
+    },
+    {
+      "id": "mr-masrivi",
+      "name": "Masrivi",
+      "brand": "Masrivi",
+      "operator": "BMCI (Banque Mauritanienne pour le Commerce International)",
+      "country": "MR",
+      "country_name": "Mauritania",
+      "category": "bank_wallet",
+      "currency": "MRU",
+      "website": "https://masrvi.mr",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://masrvi.mr",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      }
+    },
+    {
+      "id": "mr-moov-money",
+      "name": "Moov Money",
+      "brand": "Moov",
+      "operator": "Moov Africa Mauritel",
+      "country": "MR",
+      "country_name": "Mauritania",
+      "category": "mobile_money",
+      "currency": "MRU",
+      "website": "https://www.moov-money.mr",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://www.moov-money.mr",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      }
+    }
+  ]
+}

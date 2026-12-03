@@ -1,0 +1,72 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "SS",
+  "country_name": "South Sudan",
+  "currencies": [
+    "SSP"
+  ],
+  "mobile_money_available": true,
+  "research_status": "verified",
+  "last_verified_at": "2026-12-02",
+  "providers": [
+    {
+      "id": "ss-mtn-momo",
+      "name": "MTN MoMo",
+      "brand": "MTN",
+      "operator": "MTN South Sudan",
+      "country": "SS",
+      "country_name": "South Sudan",
+      "category": "mobile_money",
+      "currency": "SSP",
+      "website": "https://www.mtn.ss",
+      "api_documentation_url": "https://momodeveloper.mtn.com",
+      "integration_status": "connector_built",
+      "supported_operations": [
+        "collect",
+        "disburse",
+        "balance_inquiry",
+        "transaction_status"
+      ],
+      "capabilities": {
+        "collect": true,
+        "disburse": true,
+        "balance_inquiry": true,
+        "transaction_status": true,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://momodeveloper.mtn.com",
+        "source_type": "official_api_docs",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      }
+    },
+    {
+      "id": "ss-mgurush",
+      "name": "m-Gurush",
+      "brand": "m-Gurush",
+      "operator": "Trinity Technologies / Zain South Sudan",
+      "country": "SS",
+      "country_name": "South Sudan",
+      "category": "mobile_money",
+      "currency": "SSP",
+      "website": "https://mgurush.com",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://mgurush.com",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      }
+    }
+  ]
+}

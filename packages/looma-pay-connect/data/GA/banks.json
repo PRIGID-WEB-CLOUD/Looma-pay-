@@ -1,0 +1,46 @@
+{
+  "$schema": "../../schema/banks-file.schema.json",
+  "country": "GA",
+  "banks": [
+    {
+      "name": "BGFIBank Gabon",
+      "code": "BGFIGAGA",
+      "slug": "bgfibank-gabon",
+      "short_name": "BGFIBank",
+      "type": "commercial"
+    },
+    {
+      "name": "United Bank for Africa Gabon",
+      "code": "UNAFGAGA",
+      "slug": "uba-gabon",
+      "short_name": "UBA Gabon",
+      "brand_slug": "uba",
+      "type": "commercial"
+    },
+    {
+      "name": "Ecobank Gabon",
+      "code": "ECOCGAGA",
+      "slug": "ecobank-gabon",
+      "short_name": "Ecobank",
+      "brand_slug": "ecobank",
+      "type": "commercial"
+    },
+    {
+      "name": "Union Gabonaise de Banque",
+      "code": "UGBAGAGA",
+      "slug": "union-gabonaise-de-banque",
+      "short_name": "UGB",
+      "type": "commercial",
+      "aliases": [
+        "UGB"
+      ]
+    },
+    {
+      "name": "BICIG",
+      "code": "BICIGAGA",
+      "slug": "bicig-gabon",
+      "short_name": "BICIG",
+      "type": "commercial"
+    }
+  ]
+}

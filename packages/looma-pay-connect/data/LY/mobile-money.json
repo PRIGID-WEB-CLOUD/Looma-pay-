@@ -1,0 +1,41 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "LY",
+  "country_name": "Libya",
+  "currencies": [
+    "LYD"
+  ],
+  "mobile_money_available": true,
+  "research_status": "partial",
+  "last_verified_at": "2026-12-02",
+  "providers": [
+    {
+      "id": "ly-sadad",
+      "name": "Sadad",
+      "brand": "Almadar",
+      "operator": "Almadar Aljadeed",
+      "country": "LY",
+      "country_name": "Libya",
+      "category": "mobile_money",
+      "currency": "LYD",
+      "website": "https://sadad.almadar.ly",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://sadad.almadar.ly",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "notes": "Telecom-operated electronic mobile payment service under Central Bank of Libya oversight."
+    }
+  ]
+}

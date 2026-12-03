@@ -1,0 +1,30 @@
+{
+  "$schema": "../../schema/banks-file.schema.json",
+  "country": "LS",
+  "banks": [
+    {
+      "name": "Standard Lesotho Bank",
+      "code": "SBICLSMX",
+      "slug": "standard-lesotho-bank",
+      "short_name": "Standard Lesotho",
+      "brand_slug": "standard-bank",
+      "type": "commercial"
+    },
+    {
+      "name": "First National Bank Lesotho",
+      "code": "FIRNLSMX",
+      "slug": "fnb-lesotho",
+      "short_name": "FNB Lesotho",
+      "brand_slug": "fnb",
+      "type": "commercial"
+    },
+    {
+      "name": "Nedbank Lesotho",
+      "code": "NEDLLSMX",
+      "slug": "nedbank-lesotho",
+      "short_name": "Nedbank",
+      "brand_slug": "nedbank",
+      "type": "commercial"
+    }
+  ]
+}

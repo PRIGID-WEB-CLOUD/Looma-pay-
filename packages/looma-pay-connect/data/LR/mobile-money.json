@@ -1,0 +1,101 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "LR",
+  "country_name": "Liberia",
+  "currencies": [
+    "LRD",
+    "USD"
+  ],
+  "mobile_money_available": true,
+  "research_status": "verified",
+  "last_verified_at": "2026-12-02",
+  "providers": [
+    {
+      "id": "lr-mtn-momo",
+      "name": "MTN Mobile Money",
+      "brand": "MTN",
+      "operator": "Lonestar Cell MTN",
+      "country": "LR",
+      "country_name": "Liberia",
+      "category": "mobile_money",
+      "currency": "LRD",
+      "supported_currencies": [
+        "LRD",
+        "USD"
+      ],
+      "website": "https://www.lonestarcell.com",
+      "api_documentation_url": "https://momodeveloper.mtn.com",
+      "integration_status": "connector_built",
+      "supported_operations": [
+        "collect",
+        "disburse",
+        "balance_inquiry",
+        "transaction_status"
+      ],
+      "capabilities": {
+        "collect": true,
+        "disburse": true,
+        "balance_inquiry": true,
+        "transaction_status": true,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://momodeveloper.mtn.com",
+        "source_type": "official_api_docs",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "msisdn_prefixes": [
+        "555",
+        "880",
+        "881",
+        "886",
+        "887",
+        "888"
+      ]
+    },
+    {
+      "id": "lr-orange-money",
+      "name": "Orange Money",
+      "brand": "Orange",
+      "operator": "Orange Liberia",
+      "country": "LR",
+      "country_name": "Liberia",
+      "category": "mobile_money",
+      "currency": "LRD",
+      "supported_currencies": [
+        "LRD",
+        "USD"
+      ],
+      "website": "https://www.orange.com.lr",
+      "api_documentation_url": "https://developer.orange.com",
+      "integration_status": "connector_built",
+      "supported_operations": [
+        "collect",
+        "transaction_status"
+      ],
+      "capabilities": {
+        "collect": true,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": true,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://developer.orange.com",
+        "source_type": "official_api_docs",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "msisdn_prefixes": [
+        "770",
+        "772",
+        "775",
+        "776",
+        "777",
+        "778",
+        "779"
+      ]
+    }
+  ]
+}

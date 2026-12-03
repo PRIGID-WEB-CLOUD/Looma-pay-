@@ -1,0 +1,30 @@
+{
+  "$schema": "../../schema/banks-file.schema.json",
+  "country": "SZ",
+  "banks": [
+    {
+      "name": "Nedbank Eswatini",
+      "code": "NESWSZMX",
+      "slug": "nedbank-eswatini",
+      "short_name": "Nedbank",
+      "brand_slug": "nedbank",
+      "type": "commercial"
+    },
+    {
+      "name": "Standard Bank Eswatini",
+      "code": "SBICSZMX",
+      "slug": "standard-bank-eswatini",
+      "short_name": "Standard Bank",
+      "brand_slug": "standard-bank",
+      "type": "commercial"
+    },
+    {
+      "name": "First National Bank Eswatini",
+      "code": "FIRNSZMX",
+      "slug": "fnb-eswatini",
+      "short_name": "FNB Eswatini",
+      "brand_slug": "fnb",
+      "type": "commercial"
+    }
+  ]
+}

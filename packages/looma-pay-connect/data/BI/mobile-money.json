@@ -1,0 +1,107 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "BI",
+  "country_name": "Burundi",
+  "currencies": [
+    "BIF"
+  ],
+  "mobile_money_available": true,
+  "research_status": "verified",
+  "last_verified_at": "2026-12-02",
+  "providers": [
+    {
+      "id": "bi-ecocash",
+      "name": "EcoCash",
+      "brand": "EcoCash",
+      "operator": "Econet Wireless Burundi",
+      "country": "BI",
+      "country_name": "Burundi",
+      "category": "mobile_money",
+      "currency": "BIF",
+      "website": "https://www.econet.bi",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://www.econet.bi",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "msisdn_prefixes": [
+        "71",
+        "72",
+        "76",
+        "79"
+      ]
+    },
+    {
+      "id": "bi-lumicash",
+      "name": "Lumicash",
+      "brand": "Lumitel",
+      "operator": "Lumitel (Viettel Burundi)",
+      "country": "BI",
+      "country_name": "Burundi",
+      "category": "mobile_money",
+      "currency": "BIF",
+      "website": "https://lumitel.bi",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://lumitel.bi",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "msisdn_prefixes": [
+        "61",
+        "64",
+        "66"
+      ]
+    },
+    {
+      "id": "bi-cashtel",
+      "name": "Cashtel",
+      "brand": "Cashtel",
+      "operator": "Ellis Business Company S.A.",
+      "country": "BI",
+      "country_name": "Burundi",
+      "category": "digital_wallet",
+      "currency": "BIF",
+      "ussd_code": "*429#",
+      "website": "https://cashtel.bi",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://cashtel.bi",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "notes": "BRB-licensed SIM-agnostic digital wallet operating across Burundi mobile networks via USSD (*429#) and mobile app."
+    }
+  ]
+}

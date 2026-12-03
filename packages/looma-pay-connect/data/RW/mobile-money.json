@@ -1,0 +1,86 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "RW",
+  "country_name": "Rwanda",
+  "currencies": [
+    "RWF"
+  ],
+  "mobile_money_available": true,
+  "research_status": "verified",
+  "last_verified_at": "2026-12-02",
+  "providers": [
+    {
+      "id": "rw-mtn-momo",
+      "name": "MTN MoMo",
+      "brand": "MTN",
+      "operator": "Mobile Money Rwanda Ltd (MTN Rwanda)",
+      "country": "RW",
+      "country_name": "Rwanda",
+      "category": "mobile_money",
+      "currency": "RWF",
+      "website": "https://www.mtn.co.rw",
+      "api_documentation_url": "https://momodeveloper.mtn.com",
+      "integration_status": "connector_built",
+      "supported_operations": [
+        "collect",
+        "disburse",
+        "balance_inquiry",
+        "transaction_status"
+      ],
+      "capabilities": {
+        "collect": true,
+        "disburse": true,
+        "balance_inquiry": true,
+        "transaction_status": true,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://momodeveloper.mtn.com",
+        "source_type": "official_api_docs",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "msisdn_prefixes": [
+        "78",
+        "79"
+      ]
+    },
+    {
+      "id": "rw-airtel-money",
+      "name": "Airtel Money",
+      "brand": "Airtel",
+      "operator": "Airtel Rwanda",
+      "country": "RW",
+      "country_name": "Rwanda",
+      "category": "mobile_money",
+      "currency": "RWF",
+      "website": "https://www.airtel.co.rw",
+      "api_documentation_url": "https://developers.airtel.africa",
+      "integration_status": "connector_built",
+      "supported_operations": [
+        "collect",
+        "disburse",
+        "balance_inquiry",
+        "transaction_status",
+        "refund"
+      ],
+      "capabilities": {
+        "collect": true,
+        "disburse": true,
+        "balance_inquiry": true,
+        "transaction_status": true,
+        "refund": true
+      },
+      "verification": {
+        "source_url": "https://developers.airtel.africa",
+        "source_type": "official_api_docs",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "msisdn_prefixes": [
+        "72",
+        "73"
+      ]
+    }
+  ]
+}

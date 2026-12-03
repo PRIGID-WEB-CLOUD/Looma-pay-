@@ -1,0 +1,74 @@
+{
+  "$schema": "../../schema/mobile-money.schema.json",
+  "country": "TD",
+  "country_name": "Chad",
+  "currencies": [
+    "XAF"
+  ],
+  "mobile_money_available": true,
+  "research_status": "verified",
+  "last_verified_at": "2026-12-02",
+  "providers": [
+    {
+      "id": "td-airtel-money",
+      "name": "Airtel Money",
+      "brand": "Airtel",
+      "operator": "Airtel Chad",
+      "country": "TD",
+      "country_name": "Chad",
+      "category": "mobile_money",
+      "currency": "XAF",
+      "website": "https://www.airtel.td",
+      "api_documentation_url": "https://developers.airtel.africa",
+      "integration_status": "connector_built",
+      "supported_operations": [
+        "collect",
+        "disburse",
+        "balance_inquiry",
+        "transaction_status",
+        "refund"
+      ],
+      "capabilities": {
+        "collect": true,
+        "disburse": true,
+        "balance_inquiry": true,
+        "transaction_status": true,
+        "refund": true
+      },
+      "verification": {
+        "source_url": "https://developers.airtel.africa",
+        "source_type": "official_api_docs",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      }
+    },
+    {
+      "id": "td-konoom",
+      "name": "Konoom",
+      "brand": "Konoom",
+      "operator": "Konoom S.A.",
+      "country": "TD",
+      "country_name": "Chad",
+      "category": "digital_wallet",
+      "currency": "XAF",
+      "website": "https://konoom.td",
+      "api_documentation_url": null,
+      "integration_status": "directory_only",
+      "supported_operations": [],
+      "capabilities": {
+        "collect": null,
+        "disburse": null,
+        "balance_inquiry": null,
+        "transaction_status": null,
+        "refund": null
+      },
+      "verification": {
+        "source_url": "https://konoom.td",
+        "source_type": "official_website",
+        "last_verified_at": "2026-12-02",
+        "confidence": "verified"
+      },
+      "notes": "Active Chadian digital payment and e-wallet service; signed a 2026 digital public-payment framework agreement with Chad's Ministry of Finances."
+    }
+  ]
+}

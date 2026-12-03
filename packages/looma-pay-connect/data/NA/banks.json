@@ -1,0 +1,29 @@
+{
+  "$schema": "../../schema/banks-file.schema.json",
+  "country": "NA",
+  "banks": [
+    {
+      "name": "Bank Windhoek",
+      "code": "BWLINANX",
+      "slug": "bank-windhoek",
+      "short_name": "Bank Windhoek",
+      "type": "commercial"
+    },
+    {
+      "name": "First National Bank of Namibia",
+      "code": "FIRNNANX",
+      "slug": "fnb-namibia",
+      "short_name": "FNB Namibia",
+      "brand_slug": "fnb",
+      "type": "commercial"
+    },
+    {
+      "name": "Standard Bank Namibia",
+      "code": "SBNMNANX",
+      "slug": "standard-bank-namibia",
+      "short_name": "Standard Bank",
+      "brand_slug": "standard-bank",
+      "type": "commercial"
+    }
+  ]
+}
