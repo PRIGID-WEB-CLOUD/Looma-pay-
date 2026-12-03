@@ -12,6 +12,7 @@
     "db:reset": "tsx scripts/reset-db.ts"
   },
   "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
     "@tailwindcss/vite": "^4.3.5",
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.11",

@@ -3,15 +3,16 @@
 import { httpServerHandler } from 'cloudflare:node';
 import { createLoomaPayApp } from './app.ts';
 import { loomaPayPlatform } from './core/platform.ts';
-import { setRuntimeDatabaseUrl } from './db/index.ts';
+import { setCloudflareWorkerMode, setRuntimeDatabaseUrl } from './db/index.ts';
 import {
   initPostgresPersistence,
-  persistPlatformState,
   syncStateFromPostgresIfNewer,
 } from './db/persistence.ts';
 
+setCloudflareWorkerMode(true);
+
 const WORKER_PORT = 3000;
-const app = createLoomaPayApp({ autoPersist: false });
+const app = createLoomaPayApp({ autoPersist: true });
 app.listen(WORKER_PORT);
 
 const nodeHandler = httpServerHandler({ port: WORKER_PORT });
@@ -20,6 +21,7 @@ let initPromise: Promise<void> | null = null;
 let configuredDbUrl: string | undefined;
 
 function applyWorkerEnv(env: LoomaPayWorkerEnv): void {
+  setCloudflareWorkerMode(true);
   const dbUrl = (env.HYPERDRIVE?.connectionString || env.DATABASE_URL || '').trim();
   if (dbUrl) {
     setRuntimeDatabaseUrl(dbUrl);
@@ -40,7 +42,12 @@ async function ensureWorkerPersistence(env: LoomaPayWorkerEnv): Promise<void> {
   if (!initPromise) {
     initPromise = initPostgresPersistence(loomaPayPlatform).then(() => {});
   }
-  await initPromise;
+  try {
+    await initPromise;
+  } catch (err) {
+    initPromise = null;
+    throw err;
+  }
   await syncStateFromPostgresIfNewer(loomaPayPlatform);
 }
 
@@ -50,16 +57,23 @@ export default {
     env: LoomaPayWorkerEnv,
     ctx: ExecutionContext
   ): Promise<Response> {
-    await ensureWorkerPersistence(env);
-    const response = await nodeHandler.fetch(request, env, ctx);
-    const method = request.method.toUpperCase();
-    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) && response.status < 500) {
-      ctx.waitUntil(
-        persistPlatformState(loomaPayPlatform).catch((err) => {
-          console.error('[LOOMA PAY WORKER] Persist error:', err?.message || err);
-        })
+    try {
+      await ensureWorkerPersistence(env);
+      return await nodeHandler.fetch(request, env, ctx);
+    } catch (err: any) {
+      console.error('[LOOMA PAY WORKER FATAL]', err?.stack || err?.message || err);
+      return new Response(
+        JSON.stringify({
+          error: err?.message || 'Internal server error in Looma Pay worker.',
+        }),
+        {
+          status: 500,
+          headers: {
+            'Content-Type': 'application/json',
+            'Access-Control-Allow-Origin': '*',
+          },
+        }
       );
     }
-    return response;
   },
 };

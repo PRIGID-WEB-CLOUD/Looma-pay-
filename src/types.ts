@@ -14,6 +14,26 @@ export type CheckoutCustomerField =
   | 'COMPANY_TAX_ID'
   | 'ORDER_NOTE';
 export type MobileCheckoutLayout = '3in1' | '2in1';
+export type CheckoutSource = 'looma_commerce' | 'external_checkout';
+export type CustomerIdentityModel = 'looma_account' | 'guest_checkout';
+
+export interface CheckoutAddress {
+  name?: string;
+  phone?: string;
+  address: string;
+  city: string;
+  state?: string;
+  postalCode?: string;
+  country: string;
+  countryCode?: string;
+}
+
+export interface CustomerIdentityRecord {
+  model: CustomerIdentityModel;
+  loomaUserId: string | null;
+  customerId: string | null;
+  businessProfileId: string | null;
+}
 export type OAuthConnectScope =
   | 'account:read'
   | 'payments:write'
@@ -171,6 +191,11 @@ export interface PlatformSnapshot {
     isSimulated: boolean;
     description: string;
     channel: string;
+    checkoutSource?: CheckoutSource;
+    customerIdentity?: CustomerIdentityRecord;
+    customerName?: string;
+    customerEmail?: string;
+    customerPhone?: string;
     metadata: Record<string, string>;
     createdBy: string;
     createdAt: string;
@@ -293,6 +318,7 @@ export interface PlatformSnapshot {
     subtotalMinor?: string;
     taxMinor?: string;
     discountMinor?: string;
+    shippingMinor?: string;
     feeMinor?: string;
     lineItems?: {
       id: string;
@@ -300,6 +326,9 @@ export interface PlatformSnapshot {
       quantity: number;
       unitPriceMinor: string;
       lineTotalMinor: string;
+      unitAmountMinor?: string;
+      totalAmountMinor?: string;
+      productId?: string;
       sku?: string;
     }[];
     description: string;
@@ -318,9 +347,17 @@ export interface PlatformSnapshot {
     customerEmail?: string;
     customerName?: string;
     customerPhone?: string;
+    shippingAddress?: CheckoutAddress;
+    billingAddress?: CheckoutAddress;
+    note?: string;
+    checkoutSource?: CheckoutSource;
+    skipCustomerForm?: boolean;
+    checkoutCustomerFields?: CheckoutCustomerField[];
+    customerIdentity?: CustomerIdentityRecord;
     selectedProvider?: string;
     paymentMethod?: string;
     transactionId?: string;
+    paidAt?: string;
     successUrl?: string;
     cancelUrl?: string;
     isSimulated: boolean;
@@ -608,4 +645,46 @@ export interface PlatformSnapshot {
   }[];
   oauthClients?: OAuthConnectClient[];
   oauthConnections?: OAuthConnectConnection[];
+}
+
+export interface LedgerReconciliationSummary {
+  matched: boolean;
+  checkedAt: string;
+  source: string;
+  snapshotAccountCount: number;
+  relationalAccountCount: number;
+  snapshotEntryCount: number;
+  relationalEntryCount: number;
+  snapshotLineCount: number;
+  relationalLineCount: number;
+  allCurrenciesBalanced: boolean;
+  currencyTotals: Record<
+    string,
+    {
+      currency: string;
+      totalDebitsMinor: string;
+      totalCreditsMinor: string;
+      balanced: boolean;
+      entryCount: number;
+      lineCount: number;
+    }
+  >;
+  discrepancies: {
+    scope: string;
+    id: string;
+    reason: string;
+  }[];
+}
+
+export interface AdminRelationalLedgerData {
+  source: 'postgres_relational' | 'memory';
+  verifiedAt: string;
+  ledgerAccounts: PlatformSnapshot['ledgerAccounts'];
+  journalEntries: PlatformSnapshot['journalEntries'];
+  ledgerIntegrity: PlatformSnapshot['ledgerIntegrity'] & {
+    totalAccountsChecked?: number;
+    totalLinesChecked?: number;
+  };
+  currencyTotals: LedgerReconciliationSummary['currencyTotals'];
+  reconciliation: LedgerReconciliationSummary;
 }

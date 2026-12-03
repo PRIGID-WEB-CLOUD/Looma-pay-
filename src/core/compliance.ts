@@ -189,7 +189,13 @@ export function assertMarketEnabled(countryCode: string): CountryMarketConfig {
 // ============================================================================
 
 export type BusinessRole = 'OWNER' | 'ADMIN' | 'FINANCE_STAFF' | 'VIEWER';
-export type AdminRole = 'NONE' | 'ADMIN_OPS' | 'ADMIN_FINANCE' | 'ADMIN_COMPLIANCE' | 'SUPER_AUDITOR';
+export type AdminRole =
+  | 'NONE'
+  | 'STAFF'
+  | 'ADMIN_OPS'
+  | 'ADMIN_FINANCE'
+  | 'ADMIN_COMPLIANCE'
+  | 'SUPER_AUDITOR';
 
 export type PermissionAction =
   | 'business:read'
@@ -226,11 +232,31 @@ export const BUSINESS_ROLE_PERMISSIONS: Record<BusinessRole, PermissionAction[]>
 
 export const ADMIN_ROLE_PERMISSIONS: Record<AdminRole, PermissionAction[]> = {
   NONE: [],
+  STAFF: ['admin:view_ledger', 'admin:reconcile_settlement', 'admin:review_kyc', 'admin:manage_risk_cases'],
   ADMIN_OPS: ['admin:view_ledger'],
   ADMIN_FINANCE: ['admin:view_ledger', 'admin:reconcile_settlement'],
   ADMIN_COMPLIANCE: ['admin:view_ledger', 'admin:review_kyc', 'admin:manage_risk_cases'],
   SUPER_AUDITOR: ['admin:view_ledger', 'admin:reconcile_settlement', 'admin:review_kyc', 'admin:manage_risk_cases'],
 };
+
+export function formatAdminRoleLabel(role: string): string {
+  switch (role) {
+    case 'STAFF':
+      return 'Staff';
+    case 'SUPER_AUDITOR':
+      return 'Super Auditor';
+    case 'ADMIN_FINANCE':
+      return 'Finance Admin';
+    case 'ADMIN_COMPLIANCE':
+      return 'Compliance Admin';
+    case 'ADMIN_OPS':
+      return 'Operations Admin';
+    case 'NONE':
+      return 'None';
+    default:
+      return role;
+  }
+}
 
 export function hydrateAccessPolicies(
   rows: { roleCode: string; domain: string; permissions: PermissionAction[] }[]
@@ -241,7 +267,10 @@ export function hydrateAccessPolicies(
     );
     if (row.domain === 'BUSINESS' && row.roleCode in BUSINESS_ROLE_PERMISSIONS) {
       BUSINESS_ROLE_PERMISSIONS[row.roleCode as BusinessRole] = cleanPerms;
-    } else if (row.domain === 'ADMIN' && row.roleCode in ADMIN_ROLE_PERMISSIONS) {
+    } else if (
+      (row.domain === 'ADMIN' || row.domain.startsWith('ADMIN_')) &&
+      row.roleCode in ADMIN_ROLE_PERMISSIONS
+    ) {
       ADMIN_ROLE_PERMISSIONS[row.roleCode as AdminRole] = cleanPerms;
     }
   }

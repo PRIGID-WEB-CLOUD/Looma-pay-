@@ -3,6 +3,12 @@ import { PlatformSnapshot } from '../types';
 import { apiFetch } from '../utils/api';
 import { buildAppDomainUrl, extractAppPayPath, formatDisplayDomainUrl } from '../utils/url';
 import { detectPreviewDevice } from '../utils/devicePreview';
+import {
+  countOpenAwaitingCheckouts,
+  getCollectionDisplayStatus,
+  isCollectedReusableCheckout,
+  matchesCollectionFilter,
+} from '../utils/collectionStatus';
 import { QrCodeSvg } from './QrCodeSvg';
 import {
   CheckoutBrandBadge,
@@ -33,7 +39,6 @@ import {
   ChevronRight,
   Monitor,
   Smartphone,
-  CreditCard,
   Wallet,
   ShieldCheck,
   Palette,
@@ -46,14 +51,15 @@ import { BusinessApiKeysView } from './BusinessApiKeysView';
 import { BusinessSubscriptionsView } from './BusinessSubscriptionsView';
 import { BusinessCheckoutIntegrationView } from './BusinessCheckoutIntegrationView';
 import {
-  PaymentMethodType,
-  PAYMENT_PROVIDERS,
   getProvidersForType,
   findPaymentProvider,
   extractLast4Digits,
-  isValidCardExpiry,
   formatMaskedPaymentIdentifier,
 } from '../core/paymentProviders';
+import {
+  BusinessSettlementMethodType,
+  filterBusinessSettlementMethods,
+} from '../utils/businessSettlementMethods';
 import { CurrencyCode } from '../core/money';
 
 interface BusinessWorkspaceProps {
@@ -133,14 +139,13 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
   const [editIntentDesc, setEditIntentDesc] = useState('');
   const [editIntentCustomer, setEditIntentCustomer] = useState('');
 
-  // Payment Methods state (Cards, Banks & Mobile Wallets)
-  const [pmType, setPmType] = useState<PaymentMethodType>('BANK_ACCOUNT');
+  // Settlement Methods state (Bank Accounts & Mobile Money only)
+  const [pmType, setPmType] = useState<BusinessSettlementMethodType>('BANK_ACCOUNT');
   const [pmProviderId, setPmProviderId] = useState<string>('bank_ecobank_gh');
   const [pmCustomProvider, setPmCustomProvider] = useState<string>('');
   const [pmHolderName, setPmHolderName] = useState<string>(business?.displayName || '');
   const [pmAccountOrCardInput, setPmAccountOrCardInput] = useState<string>('');
   const [pmRoutingOrCode, setPmRoutingOrCode] = useState<string>('');
-  const [pmCardExpiry, setPmCardExpiry] = useState<string>('');
   const [pmBankAccountKind, setPmBankAccountKind] = useState<'Checking' | 'Savings'>('Checking');
   const [pmLabel, setPmLabel] = useState<string>('');
   const [pmCurrency, setPmCurrency] = useState<CurrencyCode>('GHS');
@@ -152,6 +157,7 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
     setPmHolderName((prev) => (prev.trim() ? prev : business?.displayName || ''));
   }, [business?.displayName]);
 
+  const settlementPaymentMethods = filterBusinessSettlementMethods(snapshot.paymentMethods);
   const availablePmProviders = getProvidersForType(pmType);
   const selectedPmProvider =
     findPaymentProvider(pmProviderId, pmType) || availablePmProviders[0];
@@ -166,10 +172,9 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
     providerId: selectedPmProvider.id,
     identifierLast4: previewLast4,
     currency: pmCurrency,
-    expiry: pmType === 'TOKENIZED_CARD' ? pmCardExpiry : undefined,
   });
 
-  function handleSelectPmType(nextType: PaymentMethodType) {
+  function handleSelectPmType(nextType: BusinessSettlementMethodType) {
     const nextProviders = getProvidersForType(nextType);
     const first = nextProviders[0];
     setPmType(nextType);
@@ -178,7 +183,6 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
     setPmCustomProvider('');
     setPmAccountOrCardInput('');
     setPmRoutingOrCode('');
-    setPmCardExpiry('');
     setPmLabel('');
     setFeedback(null);
   }
@@ -192,7 +196,6 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
     setPmCustomProvider('');
     setPmAccountOrCardInput('');
     setPmRoutingOrCode('');
-    setPmCardExpiry('');
     setPmLabel('');
     setFeedback(null);
   }
@@ -222,11 +225,7 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
     }
     const cleanLast4 = extractLast4Digits(pmAccountOrCardInput);
     if (cleanLast4.length < 4) {
-      setFeedback({ type: 'error', message: 'Enter a valid account or card number (at least 4 digits).' });
-      return;
-    }
-    if (pmType === 'TOKENIZED_CARD' && !isValidCardExpiry(pmCardExpiry)) {
-      setFeedback({ type: 'error', message: 'Enter a valid card expiry date in MM/YY format.' });
+      setFeedback({ type: 'error', message: 'Enter a valid bank account or mobile money number (at least 4 digits).' });
       return;
     }
 
@@ -250,16 +249,14 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
           label: effectiveLabel,
           identifierLast4: cleanLast4,
           currency: pmCurrency,
-          expiry: pmType === 'TOKENIZED_CARD' ? pmCardExpiry.replace(/\s+/g, '') : undefined,
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Could not link payment method.');
+      if (!res.ok) throw new Error(data.error || 'Could not link settlement method.');
       onRefreshSnapshot(data.snapshot);
       setPmLabel('');
       setPmAccountOrCardInput('');
       setPmRoutingOrCode('');
-      setPmCardExpiry('');
       setPmCustomProvider('');
       setFeedback({
         type: 'success',
@@ -302,7 +299,7 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
     const data = await res.json();
     if (res.ok) {
       onRefreshSnapshot(data.snapshot);
-      setFeedback({ type: 'success', message: 'Default payment method updated.' });
+      setFeedback({ type: 'success', message: 'Default settlement destination updated.' });
     }
   }
 
@@ -312,7 +309,7 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
     if (res.ok) {
       onRefreshSnapshot(data.snapshot);
       setConfirmDeleteId(null);
-      setFeedback({ type: 'success', message: 'Payment method removed.' });
+      setFeedback({ type: 'success', message: 'Settlement destination removed.' });
     }
   }
 
@@ -498,11 +495,12 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
       if (!res.ok) throw new Error(data.error || 'Could not process checkout payment.');
       onRefreshSnapshot(data.snapshot);
       const generatedInv = data.intent?.generatedInvoiceNumber;
+      const isReusableDefault = Boolean(data.intent?.isAccountDefault);
       setFeedback({
         type: simulateOutcome === 'SUCCEED' ? 'success' : 'error',
         message:
           simulateOutcome === 'SUCCEED'
-            ? `Payment received (${data.transaction.formattedNet} net after ${data.transaction.formattedFee} fee)${generatedInv ? ` · Invoice ${generatedInv} generated.` : '.'}`
+            ? `Payment received (${data.transaction.formattedNet} net after ${data.transaction.formattedFee} fee)${generatedInv ? ` · Invoice ${generatedInv} generated.` : '.'}${isReusableDefault ? ' Reusable Account Default checkout remains open for additional payments.' : ''}`
             : 'Payment was declined. No funds were charged.',
       });
     } catch (err: any) {
@@ -1035,19 +1033,19 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
     return matchesSearch && matchesType;
   });
 
-  const filteredCollections = snapshot.paymentIntents.filter(
-    (pi) => collectionFilter === 'ALL' || pi.status === collectionFilter
+  const filteredCollections = snapshot.paymentIntents.filter((pi) =>
+    matchesCollectionFilter(pi, collectionFilter)
   );
 
   const pendingPayoutsCount = snapshot.payouts.filter((p) => p.status === 'PENDING_APPROVAL').length;
-  const openCheckoutsCount = snapshot.paymentIntents.filter((p) => p.status === 'REQUIRES_ACTION').length;
+  const openCheckoutsCount = countOpenAwaitingCheckouts(snapshot.paymentIntents);
   const inspectedTx = snapshot.transactions.find((t) => t.id === selectedTxId);
 
   const pageHeaders: Record<string, { title: string; subtitle: string }> = {
     '/business': { title: business.displayName, subtitle: `Business Overview · ${formatRoleBadge(role)} access` },
     '/business/checkout': { title: 'Checkout Integration', subtitle: 'Configure API keys, checkout branding, supported payment methods, webhooks, and settlement settings for API-driven hosted checkout' },
     '/business/accounts': { title: 'Business Accounts', subtitle: 'Manage your operating and multi-currency treasury balances' },
-    '/business/payment-methods': { title: 'Linked Cards & Banks', subtitle: 'Manage your business tokenized cards, bank accounts, and mobile wallets' },
+    '/business/payment-methods': { title: 'Settlement Banks & MoMo', subtitle: 'Manage your linked bank accounts and mobile money wallets for business settlement' },
     '/business/collections': { title: 'Collections', subtitle: 'Track customer checkouts and incoming invoice payments' },
     '/business/payouts': { title: 'Payouts', subtitle: 'Transfer funds to your business bank account with team approval' },
     '/business/refunds': { title: 'Refunds', subtitle: 'Issue full refunds to customers and review refund history' },
@@ -1258,23 +1256,23 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
         />
       )}
 
-      {/* CARDS & BANKS (/business/payment-methods) */}
+      {/* SETTLEMENT BANKS & MOMO (/business/payment-methods) */}
       {subRoute === '/business/payment-methods' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 p-6 bg-white rounded-2xl border border-slate-200 space-y-4">
             <div>
-              <h2 className="text-base font-semibold text-slate-900">Linked Cards, Banks &amp; Wallets</h2>
+              <h2 className="text-base font-semibold text-slate-900">Linked Settlement Banks &amp; MoMo</h2>
               <p className="text-xs text-slate-500 mt-1">
-                Your card details are securely tokenized and protected. We never store your CVV.
+                Funds from your business collections and payouts settle directly into your linked bank accounts or mobile money wallets.
               </p>
             </div>
-            {snapshot.paymentMethods.length === 0 ? (
+            {settlementPaymentMethods.length === 0 ? (
               <div className="p-8 text-center border border-dashed border-slate-200 rounded-xl text-sm text-slate-500">
-                No payment methods added yet. Link a bank account, card, or mobile wallet on the right.
+                No settlement destinations added yet. Link a bank account or mobile money wallet on the right.
               </div>
             ) : (
               <div className="space-y-3">
-                {snapshot.paymentMethods.map((pm) => {
+                {settlementPaymentMethods.map((pm) => {
                   const isEditing = editingPmId === pm.id;
                   const isConfirmingDel = confirmDeleteId === `pm:${pm.id}`;
                   return (
@@ -1287,7 +1285,7 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                             <input
                               type="text"
-                              aria-label="Edit payment method nickname"
+                              aria-label="Edit settlement destination nickname"
                               value={editPmLabel}
                               onChange={(e) => setEditPmLabel(e.target.value)}
                               className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
@@ -1295,11 +1293,11 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
                             />
                             <input
                               type="text"
-                              aria-label="Edit payment method provider"
+                              aria-label="Edit settlement destination provider"
                               value={editPmProvider}
                               onChange={(e) => setEditPmProvider(e.target.value)}
                               className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
-                              placeholder="Bank or Provider"
+                              placeholder="Bank or MoMo Provider"
                             />
                           </div>
                           <div className="flex items-center gap-2">
@@ -1324,9 +1322,7 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
                         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                           <div className="flex items-start gap-3">
                             <div className="p-2.5 rounded-xl bg-slate-100 text-slate-700 shrink-0">
-                              {pm.methodType === 'TOKENIZED_CARD' ? (
-                                <CreditCard className="w-5 h-5" />
-                              ) : pm.methodType === 'BANK_ACCOUNT' ? (
+                              {pm.methodType === 'BANK_ACCOUNT' ? (
                                 <Building2 className="w-5 h-5" />
                               ) : (
                                 <Smartphone className="w-5 h-5" />
@@ -1336,11 +1332,13 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
                               <div className="text-sm font-semibold text-slate-900 flex flex-wrap items-center gap-2">
                                 <span>{pm.label}</span>
                                 {pm.isDefault && (
-                                  <span className="text-xs font-medium text-blue-600">· Default</span>
+                                  <span className="text-xs font-medium text-blue-600">· Default Settlement</span>
                                 )}
                               </div>
-                              <div className="text-xs text-slate-500 mt-0.5">{pm.provider}</div>
-                              <div className="text-xs font-mono text-slate-600 mt-1">
+                              <div className="text-xs text-slate-500 mt-0.5">
+                                {pm.provider} · {pm.methodType === 'BANK_ACCOUNT' ? 'Bank Account' : 'Mobile Money'}
+                              </div>
+                              <div className="text-xs font-mono tabular-nums text-slate-600 mt-1">
                                 {pm.maskedIdentifier} · {pm.currency}
                               </div>
                             </div>
@@ -1350,7 +1348,7 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
                               <button
                                 type="button"
                                 onClick={() => handleSetDefaultMethod(pm.id)}
-                                className="px-3 py-2 min-h-[38px] text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg"
+                                className="px-3 py-2 min-h-[38px] text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg whitespace-nowrap"
                               >
                                 Set Default
                               </button>
@@ -1364,7 +1362,7 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
                                 setEditPmProvider(pm.provider);
                                 setConfirmDeleteId(null);
                               }}
-                              className="px-3 py-2 min-h-[38px] text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg inline-flex items-center gap-1"
+                              className="px-3 py-2 min-h-[38px] text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg inline-flex items-center gap-1 whitespace-nowrap"
                             >
                               <Pencil className="w-3.5 h-3.5" />
                               Edit
@@ -1373,7 +1371,7 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
                               type="button"
                               onClick={() => setConfirmDeleteId(isConfirmingDel ? null : `pm:${pm.id}`)}
                               aria-label={`Remove ${pm.label}`}
-                              className="px-3 py-2 min-h-[38px] text-xs font-semibold text-red-700 bg-red-50 hover:bg-red-100 rounded-lg inline-flex items-center gap-1"
+                              className="px-3 py-2 min-h-[38px] text-xs font-semibold text-red-700 bg-red-50 hover:bg-red-100 rounded-lg inline-flex items-center gap-1 whitespace-nowrap"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                               Remove
@@ -1413,27 +1411,26 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
 
           <div className="p-6 bg-white rounded-2xl border border-slate-200 space-y-4">
             <div>
-              <h2 className="text-base font-semibold text-slate-900">Add Payment Method</h2>
+              <h2 className="text-base font-semibold text-slate-900">Add Settlement Destination</h2>
               <p className="text-xs text-slate-500 mt-1">
-                Form fields automatically adjust to your chosen payment type and provider.
+                Link a bank account or mobile money wallet to receive settled business payouts.
               </p>
             </div>
 
             <form onSubmit={handleAddPaymentMethod} className="space-y-4">
               <div>
                 <span className="block text-xs font-medium text-slate-700 mb-1.5">
-                  Payment Type
+                  Settlement Rail
                 </span>
                 <div
                   role="tablist"
-                  aria-label="Payment Method Type"
-                  className="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-xl"
+                  aria-label="Settlement Method Type"
+                  className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-xl"
                 >
                   {(
                     [
-                      { id: 'BANK_ACCOUNT', label: 'Bank', ariaLabel: 'Bank Account', icon: Building2 },
-                      { id: 'TOKENIZED_CARD', label: 'Card', ariaLabel: 'Debit or Credit Card', icon: CreditCard },
-                      { id: 'MOBILE_MONEY', label: 'Mobile', ariaLabel: 'Mobile Money Wallet', icon: Smartphone },
+                      { id: 'BANK_ACCOUNT', label: 'Bank Account', ariaLabel: 'Bank Account', icon: Building2 },
+                      { id: 'MOBILE_MONEY', label: 'Mobile Money', ariaLabel: 'Mobile Money Wallet', icon: Smartphone },
                     ] as const
                   ).map((item) => {
                     const Icon = item.icon;
@@ -1462,11 +1459,7 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
 
               <div>
                 <label htmlFor="bus-pm-provider" className="block text-xs font-medium text-slate-700 mb-1.5">
-                  {pmType === 'BANK_ACCOUNT'
-                    ? 'Bank Provider'
-                    : pmType === 'TOKENIZED_CARD'
-                    ? 'Card Network'
-                    : 'Mobile Money Provider'}
+                  {pmType === 'BANK_ACCOUNT' ? 'Bank Provider' : 'Mobile Money Provider'}
                 </label>
                 <select
                   id="bus-pm-provider"
@@ -1503,18 +1496,14 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
 
               <div>
                 <label htmlFor="bus-pm-holder-name" className="block text-xs font-medium text-slate-700 mb-1.5">
-                  {pmType === 'TOKENIZED_CARD'
-                    ? 'Cardholder Name'
-                    : pmType === 'MOBILE_MONEY'
-                    ? 'Registered Account Name'
-                    : 'Account Holder Name'}
+                  {pmType === 'MOBILE_MONEY' ? 'Registered Wallet Name' : 'Account Holder Name'}
                 </label>
                 <input
                   id="bus-pm-holder-name"
                   type="text"
                   value={pmHolderName}
                   onChange={(e) => setPmHolderName(e.target.value)}
-                  placeholder="Full legal name"
+                  placeholder="Business or legal account name"
                   className="w-full px-3.5 py-2.5 min-h-[44px] text-sm border border-slate-300 rounded-lg"
                 />
               </div>
@@ -1650,77 +1639,10 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
                 </>
               )}
 
-              {pmType === 'TOKENIZED_CARD' && (
-                <>
-                  <div>
-                    <label htmlFor="bus-pm-card-number" className="block text-xs font-medium text-slate-700 mb-1.5">
-                      Card Number (or last 4 digits)
-                    </label>
-                    <input
-                      id="bus-pm-card-number"
-                      type="text"
-                      inputMode="numeric"
-                      autoComplete="off"
-                      value={pmAccountOrCardInput}
-                      onChange={(e) => setPmAccountOrCardInput(e.target.value)}
-                      placeholder={selectedPmProvider.accountPlaceholder}
-                      className="w-full px-3.5 py-2.5 min-h-[44px] text-sm font-mono tabular-nums border border-slate-300 rounded-lg"
-                    />
-                    <p className="text-[11px] text-slate-500 mt-1">
-                      Only last 4 digits stored. Security code (CVV) is never collected.
-                    </p>
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label htmlFor="bus-pm-card-expiry" className="block text-xs font-medium text-slate-700 mb-1.5">
-                        Expiry (MM/YY)
-                      </label>
-                      <input
-                        id="bus-pm-card-expiry"
-                        type="text"
-                        inputMode="numeric"
-                        maxLength={5}
-                        value={pmCardExpiry}
-                        onChange={(e) => {
-                          const raw = e.target.value.replace(/[^0-9/]/g, '');
-                          const digits = raw.replace(/\//g, '').slice(0, 4);
-                          if (digits.length >= 3) {
-                            setPmCardExpiry(`${digits.slice(0, 2)}/${digits.slice(2)}`);
-                          } else if (raw.endsWith('/') && digits.length === 2) {
-                            setPmCardExpiry(`${digits}/`);
-                          } else {
-                            setPmCardExpiry(digits);
-                          }
-                        }}
-                        placeholder="08/29"
-                        className="w-full px-3.5 py-2.5 min-h-[44px] text-sm font-mono tabular-nums border border-slate-300 rounded-lg"
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="bus-pm-card-curr" className="block text-xs font-medium text-slate-700 mb-1.5">
-                        Billing Currency
-                      </label>
-                      <select
-                        id="bus-pm-card-curr"
-                        value={pmCurrency}
-                        onChange={(e) => setPmCurrency(e.target.value as CurrencyCode)}
-                        className="w-full px-3.5 py-2.5 min-h-[44px] text-sm border border-slate-300 rounded-lg bg-white"
-                      >
-                        {selectedPmProvider.supportedCurrencies.map((c) => (
-                          <option key={c} value={c}>
-                            {c}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                </>
-              )}
-
               {pmType === 'MOBILE_MONEY' && (
                 <div>
                   <label htmlFor="bus-pm-momo" className="block text-xs font-medium text-slate-700 mb-1.5">
-                    Mobile Wallet Number
+                    Mobile Money Number
                   </label>
                   <div className="flex items-stretch border border-slate-300 rounded-lg overflow-hidden focus-within:ring-2 focus-within:ring-blue-500/25">
                     <span className="inline-flex items-center px-3 bg-slate-50 border-r border-slate-200 text-xs font-mono font-semibold text-slate-700 select-none">
@@ -1780,9 +1702,7 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
                   ? 'Saving...'
                   : pmType === 'BANK_ACCOUNT'
                   ? 'Save Bank Account'
-                  : pmType === 'TOKENIZED_CARD'
-                  ? 'Save Card'
-                  : 'Save Mobile Wallet'}
+                  : 'Save Mobile Money'}
               </button>
             </form>
           </div>
@@ -2127,6 +2047,24 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
             </div>
           </div>
 
+          <div
+            id="collect-now-funds-note"
+            className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 leading-relaxed space-y-1"
+          >
+            <div className="font-semibold text-slate-900">How &ldquo;Collect Now&rdquo; settles funds</div>
+            <p>
+              Clicking <strong className="font-semibold text-slate-800">Collect Now</strong> on an awaiting checkout
+              immediately captures the payment in Sandbox mode, deducts the standard{' '}
+              <span className="font-mono tabular-nums font-medium text-slate-800">1.50%</span> checkout processing fee,
+              and credits the net funds directly into your{' '}
+              <strong className="font-semibold text-slate-800">Business Account Available Balance</strong>. Each
+              collection records a balanced double-entry ledger entry, marks one-time checkouts as Completed, and
+              generates an invoice number. Your permanent{' '}
+              <strong className="font-semibold text-slate-800">Account Default</strong> checkout stays reusable for
+              repeat payments and tracks total collected payments instead of closing after one payment.
+            </p>
+          </div>
+
           {filteredCollections.length === 0 ? (
             <div className="p-8 text-center border border-dashed border-slate-200 rounded-xl text-sm text-slate-500">
               No collections match this status filter.
@@ -2136,6 +2074,24 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
               {filteredCollections.map((pi) => {
                 const isEditing = editingIntentId === pi.id;
                 const isConfirmingDel = confirmDeleteId === `pi:${pi.id}`;
+                const displayStatus = getCollectionDisplayStatus(pi);
+                const isCollectedDefault = isCollectedReusableCheckout(pi);
+                const statusToneClass =
+                  displayStatus.tone === 'completed'
+                    ? 'text-emerald-700 font-medium'
+                    : displayStatus.tone === 'awaiting'
+                    ? 'text-blue-700 font-medium'
+                    : displayStatus.tone === 'failed'
+                    ? 'text-red-700 font-medium'
+                    : 'text-slate-500';
+                const collectButtonLabel = pi.isAccountDefault
+                  ? isCollectedDefault
+                    ? 'Collect Another'
+                    : 'Collect Test Payment'
+                  : 'Collect Now';
+                const collectButtonTitle = isCollectedDefault
+                  ? 'This reusable Account Default checkout has already settled previous payments. Click to simulate another payment into your Business Account Available Balance.'
+                  : 'Capture this awaiting checkout in Sandbox and credit net funds (after 1.50% fee) to your Business Account Available Balance';
                 return (
                   <div key={pi.id} className="py-4 space-y-3">
                     {isEditing ? (
@@ -2188,11 +2144,17 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
                             {(pi.linkedInvoiceNumber || pi.orderReference) &&
                               ` · ${pi.linkedInvoiceNumber || pi.orderReference}`}
                             {pi.customerName && ` · ${pi.customerName}`}
-                            {` · ${formatStatus(pi.status)}`}
+                            {' · '}
+                            <span className={statusToneClass}>{displayStatus.label}</span>
+                            {isCollectedDefault && pi.paidAt && (
+                              <span>{` · Last paid ${new Date(pi.paidAt).toLocaleString()}`}</span>
+                            )}
                           </div>
                         </div>
                         <div className="flex flex-wrap items-center gap-2 shrink-0">
-                          <span className="font-mono font-bold text-sm text-slate-900 mr-1">{pi.formattedAmount}</span>
+                          <span className="font-mono tabular-nums font-bold text-sm text-slate-900 mr-1">
+                            {pi.formattedAmount}
+                          </span>
                           {(pi.status === 'REQUIRES_ACTION' || pi.isAccountDefault) && (
                             <>
                               {role !== 'VIEWER' && (
@@ -2206,7 +2168,7 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
                                       setEditIntentCustomer(pi.customerName || '');
                                       setConfirmDeleteId(null);
                                     }}
-                                    className="px-2.5 py-2 min-h-[38px] text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg inline-flex items-center gap-1"
+                                    className="px-2.5 py-2 min-h-[38px] text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg inline-flex items-center gap-1 whitespace-nowrap"
                                   >
                                     <Pencil className="w-3.5 h-3.5" />
                                     Modify
@@ -2216,7 +2178,7 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
                                       type="button"
                                       aria-label={`Cancel checkout ${pi.id}`}
                                       onClick={() => setConfirmDeleteId(isConfirmingDel ? null : `pi:${pi.id}`)}
-                                      className="px-2.5 py-2 min-h-[38px] text-xs font-semibold text-red-700 bg-red-50 hover:bg-red-100 rounded-lg inline-flex items-center gap-1"
+                                      className="px-2.5 py-2 min-h-[38px] text-xs font-semibold text-red-700 bg-red-50 hover:bg-red-100 rounded-lg inline-flex items-center gap-1 whitespace-nowrap"
                                     >
                                       <Trash2 className="w-3.5 h-3.5" />
                                       Cancel
@@ -2227,10 +2189,16 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
                               <button
                                 type="button"
                                 disabled={submitting}
+                                aria-describedby="collect-now-funds-note"
+                                title={collectButtonTitle}
                                 onClick={() => handleConfirmPaymentIntent(pi.id, 'SUCCEED')}
-                                className="px-3.5 py-2 min-h-[38px] text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg"
+                                className={
+                                  isCollectedDefault
+                                    ? 'px-3.5 py-2 min-h-[38px] text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 hover:bg-blue-100 rounded-lg whitespace-nowrap shrink-0'
+                                    : 'px-3.5 py-2 min-h-[38px] text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg whitespace-nowrap shrink-0'
+                                }
                               >
-                                Collect Now
+                                {collectButtonLabel}
                               </button>
                             </>
                           )}

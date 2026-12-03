@@ -17,9 +17,14 @@
     "run_worker_first": [
       "/v1/*",
       "/api/*",
-      "/oauth/token",
-      "/oauth/deauthorize",
-      "/oauth/revoke"
+      "/payments/*",
+      "/oauth/token*",
+      "/oauth/access_token*",
+      "/oauth/deauthorize*",
+      "/oauth/revoke*",
+      "/oauth/authorize/context",
+      "/oauth/authorize/decision",
+      "/connect/*"
     ]
   }
   // To connect PostgreSQL via Cloudflare Hyperdrive, uncomment and add your Hyperdrive ID:

@@ -12,6 +12,9 @@ export interface CheckoutLineItem {
   quantity: number;
   unitPriceMinor: string;
   lineTotalMinor: string;
+  unitAmountMinor?: string;
+  totalAmountMinor?: string;
+  productId?: string;
   sku?: string;
 }
 

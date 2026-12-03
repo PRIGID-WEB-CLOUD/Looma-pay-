@@ -17,6 +17,7 @@ import {
   assertMarketEnabled,
   hasBusinessPermission,
   hasAdminPermission,
+  formatAdminRoleLabel,
   signWebhookPayload,
   verifyWebhookSignature,
 } from './compliance';
@@ -528,6 +529,38 @@ test('AUTH & ISOLATION: Shared auth enforces Personal vs Business account-type s
   assert.equal(service.verifySessionToken(loginRes.token)?.id, personalReg.user.id);
   service.revokeSessionToken(loginRes.token);
   assert.equal(service.verifySessionToken(loginRes.token), null);
+});
+
+test('ADMIN ROLE: STAFF role has Looma Admin console permissions and formats cleanly while forbidding direct balance edits', async () => {
+  assert.equal(formatAdminRoleLabel('STAFF'), 'Staff');
+  assert.equal(formatAdminRoleLabel('NONE'), 'None');
+  assert.equal(hasAdminPermission('STAFF', 'admin:view_ledger'), true);
+  assert.equal(hasAdminPermission('STAFF', 'admin:reconcile_settlement'), true);
+  assert.equal(hasAdminPermission('STAFF', 'admin:review_kyc'), true);
+  assert.equal(hasAdminPermission('STAFF', 'admin:manage_risk_cases'), true);
+  assert.equal(hasAdminPermission('STAFF', 'admin:edit_posted_balance'), false);
+
+  const { LoomaPayPlatformService } = await import('./platform');
+  const service = new LoomaPayPlatformService({ seedDemoData: false });
+  const reg = service.registerAccount({
+    accountType: 'BUSINESS',
+    fullName: 'Staff Operator',
+    email: 'staff@looma.com',
+    password: 'StrongPassword2026!',
+    defaultCurrency: 'USD',
+    businessName: 'Staff Ops Co',
+  });
+  assert.equal(reg.user.adminRole, 'NONE');
+  reg.user.adminRole = 'STAFF';
+
+  const snap = service.runAsUser(reg.user.id, () =>
+    service.getFullPlatformSnapshot({ scopeForUser: true })
+  );
+  assert.equal(snap.user.adminRole, 'STAFF');
+  assert.equal(snap.activePermissions.canAccessAdmin, true);
+  assert.equal(snap.activePermissions.canReviewKyc, true);
+  assert.equal(snap.activePermissions.canReconcileSettlement, true);
+  assert.equal(snap.activePermissions.canManageRiskCases, true);
 });
 
 

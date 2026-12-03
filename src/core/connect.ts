@@ -104,6 +104,9 @@ export function sanitizeOAuthRedirectUri(raw: unknown): string {
 /**
  * Parses space- or comma-separated scopes and verifies each requested scope is valid
  * and permitted by the OAuth client's allowed scopes.
+ * Also supports standard OAuth Connect shorthand scopes:
+ * - "read_write" -> expands to all allowed read/write scopes (or DEFAULT_CONNECT_SCOPES)
+ * - "read_only"  -> expands to read-only scopes (account:read, payments:read)
  */
 export function parseAndValidateOAuthScopes(
   rawScope: string | string[] | undefined,
@@ -115,9 +118,33 @@ export function parseAndValidateOAuthScopes(
     ? rawScope.split(/[\s,]+/)
     : [];
 
-  const cleaned = Array.from(new Set(parts.map((s) => s.trim()).filter(Boolean)));
+  const expanded: string[] = [];
+  for (const raw of parts) {
+    const token = raw.trim();
+    if (!token) continue;
+    if (token === 'read_write') {
+      const target =
+        allowedScopes && allowedScopes.length > 0 ? allowedScopes : DEFAULT_CONNECT_SCOPES;
+      expanded.push(...target);
+    } else if (token === 'read_only') {
+      const readScopes: OAuthConnectScope[] = ['account:read', 'payments:read'];
+      const target =
+        allowedScopes && allowedScopes.length > 0
+          ? readScopes.filter((s) => allowedScopes.includes(s))
+          : readScopes;
+      expanded.push(...(target.length > 0 ? target : readScopes));
+    } else {
+      expanded.push(token);
+    }
+  }
+
+  const cleaned = Array.from(new Set(expanded));
   const requested: OAuthConnectScope[] =
-    cleaned.length > 0 ? (cleaned as OAuthConnectScope[]) : [...DEFAULT_CONNECT_SCOPES];
+    cleaned.length > 0
+      ? (cleaned as OAuthConnectScope[])
+      : allowedScopes && allowedScopes.length > 0
+      ? [...allowedScopes]
+      : [...DEFAULT_CONNECT_SCOPES];
 
   for (const sc of requested) {
     if (!VALID_SCOPE_SET.has(sc)) {

@@ -34,6 +34,17 @@ test('connect primitives: merchant ID formatting, redirect URI sanitization, PKC
 
   const scopes = parseAndValidateOAuthScopes('account:read payments:write payments:read');
   assert.deepEqual(scopes, ['account:read', 'payments:write', 'payments:read']);
+  assert.deepEqual(parseAndValidateOAuthScopes('read_write'), [
+    'account:read',
+    'payments:write',
+    'payments:read',
+    'refunds:write',
+  ]);
+  assert.deepEqual(
+    parseAndValidateOAuthScopes('read_write', ['account:read', 'payments:write']),
+    ['account:read', 'payments:write']
+  );
+  assert.deepEqual(parseAndValidateOAuthScopes('read_only'), ['account:read', 'payments:read']);
   assert.throws(() => parseAndValidateOAuthScopes('admin:root'), /Unsupported/i);
   assert.throws(
     () => parseAndValidateOAuthScopes('refunds:write', ['account:read']),

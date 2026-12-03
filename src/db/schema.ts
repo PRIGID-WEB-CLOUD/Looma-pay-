@@ -209,8 +209,9 @@ export const ledgerAccounts = pgTable('ledger_accounts', {
   accountClass: varchar('account_class', { length: 32 }).notNull(),
   normalBalance: varchar('normal_balance', { length: 16 }).notNull(),
   currency: char('currency', { length: 3 }).notNull(),
-  financialAccountId: uuid('financial_account_id').references(() => financialAccounts.id),
+  financialAccountId: varchar('financial_account_id', { length: 128 }),
   isSystemAccount: boolean('is_system_account').notNull().default(false),
+  allowNegativeBalance: boolean('allow_negative_balance').notNull().default(false),
   status: varchar('status', { length: 32 }).notNull().default('ACTIVE'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
@@ -277,8 +278,11 @@ export const transactions = pgTable('transactions', {
 export const journalEntries = pgTable('journal_entries', {
   id: uuid('id').primaryKey(),
   entryNumber: varchar('entry_number', { length: 64 }).notNull().unique(),
-  transactionId: uuid('transaction_id').notNull().references(() => transactions.id),
+  transactionId: varchar('transaction_id', { length: 128 }).notNull(),
+  transactionReference: varchar('transaction_reference', { length: 128 }),
+  idempotencyKey: varchar('idempotency_key', { length: 160 }),
   accountingPeriodId: uuid('accounting_period_id').notNull().references(() => accountingPeriods.id),
+  accountingPeriodCode: char('accounting_period_code', { length: 7 }),
   currency: char('currency', { length: 3 }).notNull(),
   totalDebitMinor: bigint('total_debit_minor', { mode: 'bigint' }).notNull(),
   totalCreditMinor: bigint('total_credit_minor', { mode: 'bigint' }).notNull(),

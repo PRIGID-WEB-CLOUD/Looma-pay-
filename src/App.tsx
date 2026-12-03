@@ -8,7 +8,7 @@ import {
   ReceiptText,
   Send,
   ArrowDownLeft,
-  CreditCard,
+  Landmark,
   Repeat,
   ShieldCheck,
   Settings,
@@ -32,6 +32,7 @@ import {
   LogOut,
 } from 'lucide-react';
 import { PlatformSnapshot, ProjectAppId, WorkspaceId } from './types';
+import { formatAdminRoleLabel } from './core/compliance';
 import { apiFetch, setAuthToken } from './utils/api';
 import { AuthPage } from './components/AuthPage';
 import { PersonalWorkspace } from './components/PersonalWorkspace';
@@ -77,7 +78,7 @@ const WORKSPACE_ROUTES: Record<
       { label: 'Overview', path: '/business', icon: LayoutGrid },
       { label: 'Checkout Integration', path: '/business/checkout', icon: Plug },
       { label: 'Accounts', path: '/business/accounts', icon: Building2 },
-      { label: 'Cards & Banks', path: '/business/payment-methods', icon: CreditCard },
+      { label: 'Banks & MoMo', path: '/business/payment-methods', icon: Landmark },
       { label: 'Collections', path: '/business/collections', icon: Inbox },
       { label: 'Payouts', path: '/business/payouts', icon: ArrowUpRight },
       { label: 'Refunds', path: '/business/refunds', icon: RotateCcw },
@@ -215,7 +216,9 @@ export function App() {
   const [loading, setLoading] = useState<boolean>(() => isStandalonePortalPath(window.location.pathname));
   const [error, setError] = useState<string | null>(null);
   const [switchingUser, setSwitchingUser] = useState<boolean>(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 768 : false
+  );
 
   const isStandalonePortal = isStandalonePortalPath(currentPath);
   const hostedRoute = parseHostedRoute(currentPath);
@@ -223,10 +226,22 @@ export function App() {
   useEffect(() => {
     const onPopState = () => {
       setCurrentPath(normalizePath(`${window.location.pathname}${window.location.search}`));
+      setSidebarOpen(false);
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
+
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSidebarOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [sidebarOpen]);
 
   // Automatically restore active HttpOnly session across page reloads until user logs out
   useEffect(() => {
@@ -339,13 +354,13 @@ export function App() {
       if (!target.startsWith(expectedPrefix)) {
         window.history.pushState({}, '', expectedPrefix);
         setCurrentPath(expectedPrefix);
-        setMobileMenuOpen(false);
+        setSidebarOpen(false);
         return;
       }
     }
     window.history.pushState({}, '', target);
     setCurrentPath(target);
-    setMobileMenuOpen(false);
+    setSidebarOpen(false);
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
 
@@ -369,7 +384,7 @@ export function App() {
     setAuthToken(null);
     setSnapshot(null);
     setIsAuthenticated(false);
-    setMobileMenuOpen(false);
+    setSidebarOpen(false);
     try {
       window.sessionStorage?.removeItem('looma_last_workspace_path');
     } catch {
@@ -609,7 +624,7 @@ export function App() {
                 <div className="font-medium text-slate-700 truncate">{snapshot.user.email}</div>
                 <div>
                   {activeProject === 'admin-console'
-                    ? `Role: ${snapshot.user.adminRole}`
+                    ? `Role: ${formatAdminRoleLabel(snapshot.user.adminRole)}`
                     : formatRoleLabel(snapshot.activeBusinessRole)}
                 </div>
               </div>
@@ -652,8 +667,8 @@ export function App() {
             <button
               type="button"
               aria-label="Open navigation menu"
-              aria-expanded={mobileMenuOpen}
-              onClick={() => setMobileMenuOpen(true)}
+              aria-expanded={sidebarOpen}
+              onClick={() => setSidebarOpen(true)}
               className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 shrink-0"
             >
               <Menu className="w-5 h-5" />
@@ -672,7 +687,16 @@ export function App() {
         </div>
 
         {/* Desktop Top Bar (md+) */}
-        <div className="hidden md:flex items-center px-6 h-16">
+        <div className="hidden md:flex items-center gap-3 px-6 h-16">
+          <button
+            type="button"
+            aria-label={sidebarOpen ? 'Close navigation sidebar' : 'Open navigation sidebar'}
+            aria-expanded={sidebarOpen}
+            onClick={() => setSidebarOpen((prev) => !prev)}
+            className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 shrink-0 transition-colors"
+          >
+            <Menu className="w-5 h-5" />
+          </button>
           <a
             href={workspaceConfig.defaultPath}
             onClick={(e) => {
@@ -687,7 +711,7 @@ export function App() {
       </header>
 
       {/* Mobile Navigation Drawer */}
-      {mobileMenuOpen && (
+      {sidebarOpen && (
         <div
           className="fixed inset-0 z-50 md:hidden flex"
           role="dialog"
@@ -696,7 +720,7 @@ export function App() {
         >
           <div
             className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs"
-            onClick={() => setMobileMenuOpen(false)}
+            onClick={() => setSidebarOpen(false)}
           />
           <div className="relative z-10 w-[84vw] max-w-xs bg-white h-full overflow-y-auto p-4 shadow-xl flex flex-col">
             <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-200">
@@ -706,7 +730,7 @@ export function App() {
               <button
                 type="button"
                 aria-label="Close navigation menu"
-                onClick={() => setMobileMenuOpen(false)}
+                onClick={() => setSidebarOpen(false)}
                 className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100"
               >
                 <X className="w-5 h-5" />
@@ -719,12 +743,14 @@ export function App() {
 
       {/* Main Content Shell */}
       <div className="flex-1 flex flex-col md:flex-row min-w-0">
-        <aside
-          aria-label={`${workspaceConfig.title} sidebar`}
-          className="hidden md:flex md:w-64 bg-white border-r border-slate-200 shrink-0 flex-col p-4"
-        >
-          {renderSidebarNavigationContent('desktop')}
-        </aside>
+        {sidebarOpen && (
+          <aside
+            aria-label={`${workspaceConfig.title} sidebar`}
+            className="hidden md:flex md:w-64 bg-white border-r border-slate-200 shrink-0 flex-col p-4"
+          >
+            {renderSidebarNavigationContent('desktop')}
+          </aside>
+        )}
 
         <main className="flex-1 min-w-0 px-4 py-6 sm:px-6 lg:px-8 lg:py-8 pb-24 md:pb-10 max-w-6xl w-full mx-auto">
           {loading && (
@@ -802,7 +828,7 @@ export function App() {
         })}
         <button
           type="button"
-          onClick={() => setMobileMenuOpen(true)}
+          onClick={() => setSidebarOpen(true)}
           className="min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-lg text-slate-500 hover:text-slate-900"
         >
           <Menu className="w-5 h-5" />

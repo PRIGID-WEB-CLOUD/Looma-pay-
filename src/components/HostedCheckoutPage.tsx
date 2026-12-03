@@ -14,6 +14,19 @@ import {
 } from 'lucide-react';
 import { apiFetch } from '../utils/api';
 import { CheckoutBrandBadge } from './CheckoutBrandBadge';
+import { CheckoutSkeleton } from './CheckoutSkeleton';
+import {
+  CHECKOUT_SKELETON_DURATION_MS,
+  resolveCheckoutSkeletonDurationMs,
+} from '../utils/checkoutSkeleton';
+import {
+  CheckoutAddress,
+  CheckoutCustomerFieldCode,
+  CheckoutSource,
+  CustomerIdentityRecord,
+  formatCheckoutAddressLine,
+  resolveHostedCheckoutCustomerMode,
+} from '../core/checkoutHandoff';
 
 interface PublicCheckoutLineItem {
   id: string;
@@ -21,6 +34,9 @@ interface PublicCheckoutLineItem {
   quantity: number;
   unitPriceMinor: string;
   lineTotalMinor: string;
+  unitAmountMinor?: string;
+  totalAmountMinor?: string;
+  productId?: string;
   sku?: string;
 }
 
@@ -49,6 +65,7 @@ interface PublicCheckoutIntent {
   maxAmountMinor?: string;
   subtotalMinor?: string;
   taxMinor?: string;
+  shippingMinor?: string;
   discountMinor?: string;
   feeMinor?: string;
   lineItems?: PublicCheckoutLineItem[];
@@ -56,6 +73,12 @@ interface PublicCheckoutIntent {
   customerName?: string;
   customerEmail?: string;
   customerPhone?: string;
+  shippingAddress?: CheckoutAddress;
+  billingAddress?: CheckoutAddress;
+  note?: string;
+  checkoutSource?: CheckoutSource;
+  skipCustomerForm?: boolean;
+  customerIdentity?: CustomerIdentityRecord;
   status: string;
   isAccountDefault?: boolean;
   paymentsCount?: number;
@@ -64,15 +87,7 @@ interface PublicCheckoutIntent {
   successUrl?: string;
   cancelUrl?: string;
   supportedPaymentMethods?: ('MTN_MOMO_GH' | 'TELECEL_CASH_GH' | 'CARD_3DS' | 'LOOMA_WALLET')[];
-  checkoutCustomerFields?: (
-    | 'FULL_NAME'
-    | 'EMAIL'
-    | 'PHONE'
-    | 'DELIVERY_ADDRESS'
-    | 'BILLING_ADDRESS'
-    | 'COMPANY_TAX_ID'
-    | 'ORDER_NOTE'
-  )[];
+  checkoutCustomerFields?: CheckoutCustomerFieldCode[];
   mobileCheckoutLayout?: '3in1' | '2in1';
   expiresAt?: string;
   checkoutPath: string;
@@ -184,6 +199,8 @@ export const HostedCheckoutPage: React.FC<HostedCheckoutPageProps> = ({
   onPaymentCompleted,
 }) => {
   const [loading, setLoading] = useState(true);
+  const [skeletonElapsedMs, setSkeletonElapsedMs] = useState(0);
+  const [skeletonDurationMs, setSkeletonDurationMs] = useState(CHECKOUT_SKELETON_DURATION_MS);
   const [notFoundError, setNotFoundError] = useState<string | null>(null);
   const [checkoutIntent, setCheckoutIntent] = useState<PublicCheckoutIntent | null>(null);
   const searchParams =
@@ -216,13 +233,36 @@ export const HostedCheckoutPage: React.FC<HostedCheckoutPageProps> = ({
 
   useEffect(() => {
     let cancelled = false;
+    let progressIntervalId: number | null = null;
+    let delayTimeoutId: number | null = null;
+
+    const targetDurationMs = resolveCheckoutSkeletonDurationMs(
+      typeof window !== 'undefined' ? window.location.search : ''
+    );
+    setSkeletonDurationMs(targetDurationMs);
+    setSkeletonElapsedMs(0);
+
     async function loadResource() {
+      const startedAt = Date.now();
       setLoading(true);
       setNotFoundError(null);
       setFormError(null);
       setReceipt(null);
       setCustomerAmountInput('');
       setMobileStep('details');
+
+      if (targetDurationMs > 0) {
+        progressIntervalId = window.setInterval(() => {
+          if (cancelled) return;
+          const elapsed = Date.now() - startedAt;
+          setSkeletonElapsedMs(Math.min(elapsed, targetDurationMs));
+          if (elapsed >= targetDurationMs && progressIntervalId !== null) {
+            window.clearInterval(progressIntervalId);
+            progressIntervalId = null;
+          }
+        }, 200);
+      }
+
       try {
         const res = await fetch(`/v1/public/checkout/${encodeURIComponent(checkoutId)}`);
         const data = await res.json();
@@ -231,15 +271,13 @@ export const HostedCheckoutPage: React.FC<HostedCheckoutPageProps> = ({
         }
         if (cancelled) return;
         setCheckoutIntent(data.intent);
-        if (data.intent?.customerName) {
-          setPayerName(data.intent.customerName);
-        }
-        if (data.intent?.customerEmail) {
-          setReceiptEmail(data.intent.customerEmail);
-        }
-        if (data.intent?.customerPhone) {
-          setMomoPhone(data.intent.customerPhone);
-          setCustomerPhoneInput(data.intent.customerPhone);
+        setPayerName(data.intent?.customerName || '');
+        setReceiptEmail(data.intent?.customerEmail || '');
+        setMomoPhone(data.intent?.customerPhone || '');
+        setCustomerPhoneInput(data.intent?.customerPhone || '');
+        setOrderNote(data.intent?.note || '');
+        if (data.intent?.checkoutSource === 'looma_commerce' || data.intent?.skipCustomerForm === true) {
+          setMobileStep('payment');
         }
         const enabledRails: ('MTN_MOMO_GH' | 'TELECEL_CASH_GH' | 'CARD_3DS' | 'LOOMA_WALLET')[] =
           Array.isArray(data.intent?.supportedPaymentMethods) && data.intent.supportedPaymentMethods.length > 0
@@ -261,18 +299,33 @@ export const HostedCheckoutPage: React.FC<HostedCheckoutPageProps> = ({
           setNotFoundError(err.message || 'Unable to load checkout form.');
         }
       } finally {
-        if (!cancelled) setLoading(false);
+        const remainingMs = Math.max(0, targetDurationMs - (Date.now() - startedAt));
+        if (remainingMs > 0 && !cancelled) {
+          await new Promise<void>((resolve) => {
+            delayTimeoutId = window.setTimeout(() => {
+              delayTimeoutId = null;
+              resolve();
+            }, remainingMs);
+          });
+        }
+        if (!cancelled) {
+          setSkeletonElapsedMs(targetDurationMs);
+          setLoading(false);
+        }
       }
     }
     loadResource();
     return () => {
       cancelled = true;
+      if (progressIntervalId !== null) window.clearInterval(progressIntervalId);
+      if (delayTimeoutId !== null) window.clearTimeout(delayTimeoutId);
     };
   }, [checkoutId]);
 
   const safeCallbackRedirectUrl = getSafeRedirectUrl(
     receipt?.callbackRedirectUrl || checkoutIntent?.callbackRedirectUrl || checkoutIntent?.successUrl
   );
+  const safeCancelUrl = getSafeRedirectUrl(checkoutIntent?.cancelUrl);
 
   useEffect(() => {
     if (!receipt || !safeCallbackRedirectUrl || disableAutoRedirect || autoRedirectCancelled) {
@@ -294,7 +347,7 @@ export const HostedCheckoutPage: React.FC<HostedCheckoutPageProps> = ({
     return () => window.clearInterval(intervalId);
   }, [receipt, safeCallbackRedirectUrl, disableAutoRedirect, autoRedirectCancelled]);
 
-  const recipientName = checkoutIntent?.merchantName || 'Looma Pay';
+  const recipientName = checkoutIntent?.merchantName || '';
   const title = checkoutIntent?.description || '';
   const currency = checkoutIntent?.currency || '';
   const isCustomerEntersMode = checkoutIntent?.checkoutMode === 'CUSTOMER_ENTERS_AMOUNT';
@@ -307,6 +360,7 @@ export const HostedCheckoutPage: React.FC<HostedCheckoutPageProps> = ({
     : checkoutIntent?.formattedAmount || '';
 
   const lineItems = checkoutIntent?.lineItems || [];
+  const hasShipping = Boolean(checkoutIntent?.shippingMinor && checkoutIntent.shippingMinor !== '0');
   const hasTax = Boolean(checkoutIntent?.taxMinor && checkoutIntent.taxMinor !== '0');
   const hasDiscount = Boolean(checkoutIntent?.discountMinor && checkoutIntent.discountMinor !== '0');
   const hasFee = Boolean(checkoutIntent?.feeMinor && checkoutIntent.feeMinor !== '0');
@@ -329,6 +383,8 @@ export const HostedCheckoutPage: React.FC<HostedCheckoutPageProps> = ({
     ? 'Expired'
     : isCancelledCheckout
     ? 'Cancelled'
+    : checkoutIntent?.isAccountDefault
+    ? 'Active · Reusable checkout'
     : 'Awaiting payment';
 
   const supportedRails: ('MTN_MOMO_GH' | 'TELECEL_CASH_GH' | 'CARD_3DS' | 'LOOMA_WALLET')[] =
@@ -341,28 +397,49 @@ export const HostedCheckoutPage: React.FC<HostedCheckoutPageProps> = ({
   const allowCardTab = supportedRails.includes('CARD_3DS');
   const allowWalletTab = supportedRails.includes('LOOMA_WALLET');
 
-  const enabledCustomerFields: NonNullable<PublicCheckoutIntent['checkoutCustomerFields']> =
-    checkoutIntent?.checkoutCustomerFields && checkoutIntent.checkoutCustomerFields.length > 0
-      ? checkoutIntent.checkoutCustomerFields
-      : ['FULL_NAME', 'EMAIL'];
+  const customerMode = checkoutIntent
+    ? resolveHostedCheckoutCustomerMode(checkoutIntent)
+    : {
+        isSkipCustomerForm: false,
+        missingRequiredCustomerError: null,
+        renderedCustomerFields: [] as CheckoutCustomerFieldCode[],
+      };
+  const { isSkipCustomerForm, missingRequiredCustomerError, renderedCustomerFields } = customerMode;
+  const showExternalCustomerForm = !isSkipCustomerForm && renderedCustomerFields.length > 0;
   const activeMobileLayout: '3in1' | '2in1' =
-    checkoutIntent?.mobileCheckoutLayout === '2in1' ? '2in1' : '3in1';
+    !isSkipCustomerForm && showExternalCustomerForm && checkoutIntent?.mobileCheckoutLayout === '2in1'
+      ? '2in1'
+      : '3in1';
+
+  const formattedShippingAddress = formatCheckoutAddressLine(checkoutIntent?.shippingAddress);
+  const formattedBillingAddress = formatCheckoutAddressLine(checkoutIntent?.billingAddress);
 
   async function handleSubmitPayment(e: React.FormEvent) {
     e.preventDefault();
     setFormError(null);
 
-    const requiresFullName = enabledCustomerFields.includes('FULL_NAME');
-    const trimmedName =
-      payerName.trim() ||
-      (!requiresFullName ? receiptEmail.trim() || customerPhoneInput.trim() || 'Checkout Customer' : '');
-    if (!trimmedName) {
-      setFormError('Enter your full name to continue.');
-      return;
+    if (isSkipCustomerForm) {
+      if (missingRequiredCustomerError) {
+        setFormError(missingRequiredCustomerError);
+        return;
+      }
+    } else {
+      if (renderedCustomerFields.includes('FULL_NAME') && !payerName.trim()) {
+        setFormError('Enter your full name to continue.');
+        return;
+      }
+      if (renderedCustomerFields.includes('EMAIL') && !receiptEmail.trim()) {
+        setFormError('Enter your email address to continue.');
+        return;
+      }
+      if (renderedCustomerFields.includes('PHONE') && !customerPhoneInput.trim()) {
+        setFormError('Enter your contact phone number to continue.');
+        return;
+      }
     }
 
     if (isCustomerEntersMode && !parsedCustomerFormatted) {
-      setFormError(`Enter a valid positive amount in ${currency} (e.g. 125.00).`);
+      setFormError(`Enter a valid positive amount in ${currency}.`);
       return;
     }
 
@@ -393,12 +470,26 @@ export const HostedCheckoutPage: React.FC<HostedCheckoutPageProps> = ({
 
     setSubmitting(true);
     try {
-      const payload: Record<string, unknown> = {
-        payerName: trimmedName,
-        receiptEmail: receiptEmail.trim() || undefined,
-        paymentMethod,
-        payerIdentifier,
-      };
+      const payload: Record<string, unknown> = isSkipCustomerForm
+        ? {
+            payerName: checkoutIntent?.customerName?.trim(),
+            receiptEmail: checkoutIntent?.customerEmail?.trim(),
+            customerPhone: checkoutIntent?.customerPhone?.trim() || undefined,
+            paymentMethod,
+            payerIdentifier,
+          }
+        : {
+            payerName: payerName.trim() || undefined,
+            receiptEmail: receiptEmail.trim() || undefined,
+            customerPhone: customerPhoneInput.trim() || undefined,
+            companyTaxId: companyTaxId.trim() || undefined,
+            orderNote: orderNote.trim() || undefined,
+            deliveryAddress: deliveryAddress.trim() || undefined,
+            billingAddress: billingAddress.trim() || undefined,
+            paymentMethod,
+            payerIdentifier,
+          };
+
       if (isCustomerEntersMode) {
         payload.customerAmountDisplay = customerAmountInput.trim();
       }
@@ -486,9 +577,10 @@ export const HostedCheckoutPage: React.FC<HostedCheckoutPageProps> = ({
 
       <main className={isEmbedMode ? 'w-full max-w-4xl mx-auto' : 'w-full max-w-5xl mx-auto px-4 sm:px-6 pb-12 flex-1 flex flex-col justify-center'}>
         {loading ? (
-          <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center text-sm text-slate-500">
-            Loading hosted checkout...
-          </div>
+          <CheckoutSkeleton
+            elapsedMs={skeletonElapsedMs}
+            totalDurationMs={skeletonDurationMs}
+          />
         ) : notFoundError ? (
           <div className="bg-white border border-slate-200 rounded-2xl p-8 sm:p-12 max-w-lg mx-auto text-center space-y-4">
             <AlertCircle className="w-8 h-8 text-slate-400 mx-auto" />
@@ -621,22 +713,26 @@ export const HostedCheckoutPage: React.FC<HostedCheckoutPageProps> = ({
                   {lineItems.length > 0 && (
                     <div className="space-y-2 pb-3 border-b border-slate-200/80">
                       <div className="text-xs font-semibold text-slate-700">Items</div>
-                      {lineItems.map((item) => (
-                        <div key={item.id} className="flex items-start justify-between gap-3 text-xs">
-                          <div className="min-w-0">
-                            <div className="font-medium text-slate-800">
-                              {item.name}{' '}
-                              <span className="text-slate-500 font-normal">× {item.quantity}</span>
+                      {lineItems.map((item) => {
+                        const unitMinor = item.unitAmountMinor ?? item.unitPriceMinor;
+                        const totalMinor = item.totalAmountMinor ?? item.lineTotalMinor;
+                        return (
+                          <div key={item.id} className="flex items-start justify-between gap-3 text-xs">
+                            <div className="min-w-0">
+                              <div className="font-medium text-slate-800">
+                                {item.name}{' '}
+                                <span className="text-slate-500 font-normal">× {item.quantity}</span>
+                              </div>
+                              <div className="text-[11px] font-mono text-slate-400">
+                                {formatMinorUnits(unitMinor, currency)} each
+                              </div>
                             </div>
-                            <div className="text-[11px] font-mono text-slate-400">
-                              {formatMinorUnits(item.unitPriceMinor, currency)} each
-                            </div>
+                            <span className="font-mono tabular-nums text-slate-900 shrink-0">
+                              {formatMinorUnits(totalMinor, currency)}
+                            </span>
                           </div>
-                          <span className="font-mono tabular-nums text-slate-900 shrink-0">
-                            {formatMinorUnits(item.lineTotalMinor, currency)}
-                          </span>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
 
@@ -648,6 +744,14 @@ export const HostedCheckoutPage: React.FC<HostedCheckoutPageProps> = ({
                         : parsedCustomerFormatted || formattedAmount}
                     </span>
                   </div>
+                  {hasShipping && (
+                    <div className="flex items-center justify-between gap-4 text-slate-600">
+                      <span>Shipping</span>
+                      <span className="font-mono tabular-nums text-slate-900">
+                        {formatMinorUnits(checkoutIntent?.shippingMinor, currency)}
+                      </span>
+                    </div>
+                  )}
                   {hasTax && (
                     <div className="flex items-center justify-between gap-4 text-slate-600">
                       <span>Tax</span>
@@ -666,7 +770,7 @@ export const HostedCheckoutPage: React.FC<HostedCheckoutPageProps> = ({
                   )}
                   {hasFee && (
                     <div className="flex items-center justify-between gap-4 text-slate-600">
-                      <span>Shipping &amp; handling fee</span>
+                      <span>Handling fee</span>
                       <span className="font-mono tabular-nums text-slate-900">
                         {formatMinorUnits(checkoutIntent?.feeMinor, currency)}
                       </span>
@@ -855,9 +959,34 @@ export const HostedCheckoutPage: React.FC<HostedCheckoutPageProps> = ({
                       : `This checkout session is no longer active. Request a new checkout link from ${recipientName}.`}
                   </p>
                   <div className="flex flex-wrap items-center gap-3">
-                    {checkoutIntent?.cancelUrl && (
+                    {safeCancelUrl && (
                       <a
-                        href={checkoutIntent.cancelUrl}
+                        href={safeCancelUrl}
+                        className="px-5 py-2.5 min-h-[44px] text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl inline-flex items-center"
+                      >
+                        Return to {recipientName}
+                      </a>
+                    )}
+                    {!isEmbedMode && (
+                      <button
+                        type="button"
+                        onClick={onBack}
+                        className="px-5 py-2.5 min-h-[44px] text-sm font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl"
+                      >
+                        {backLabel}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ) : missingRequiredCustomerError ? (
+                <div className="space-y-4 py-6" role="alert" data-testid="checkout-missing-customer-error">
+                  <AlertCircle className="w-9 h-9 text-red-600" />
+                  <h2 className="text-xl font-bold text-slate-900">Checkout session incomplete</h2>
+                  <p className="text-sm text-slate-600 leading-relaxed">{missingRequiredCustomerError}</p>
+                  <div className="flex flex-wrap items-center gap-3">
+                    {safeCancelUrl && (
+                      <a
+                        href={safeCancelUrl}
                         className="px-5 py-2.5 min-h-[44px] text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl inline-flex items-center"
                       >
                         Return to {recipientName}
@@ -876,8 +1005,8 @@ export const HostedCheckoutPage: React.FC<HostedCheckoutPageProps> = ({
                 </div>
               ) : (
                 <form onSubmit={handleSubmitPayment} className="space-y-5">
-                  {/* 2-in-1 Mobile Step Switcher */}
-                  {activeMobileLayout === '2in1' && (
+                  {/* 2-in-1 Mobile Step Switcher (only when capturing customer fields on external checkout) */}
+                  {activeMobileLayout === '2in1' && showExternalCustomerForm && (
                     <div className="lg:hidden grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 border border-slate-200">
                       <button
                         type="button"
@@ -937,144 +1066,200 @@ export const HostedCheckoutPage: React.FC<HostedCheckoutPageProps> = ({
                     </div>
                   )}
 
-                  {/* Customer Information Section (Merchant-configured fields) */}
-                  <div
-                    className={`space-y-3 ${
-                      activeMobileLayout === '2in1' && mobileStep === 'payment' ? 'hidden lg:block' : 'block'
-                    }`}
-                  >
-                    <div>
-                      <h2 className="text-base font-semibold text-slate-900">Customer information</h2>
-                      <p className="text-xs text-slate-500 mt-0.5">
-                        Details requested by {recipientName} for this checkout.
-                      </p>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      {enabledCustomerFields.includes('FULL_NAME') && (
-                        <div>
-                          <label htmlFor="hosted-payer-name" className="block text-xs font-medium text-slate-700 mb-1.5">
-                            Your Full Name
-                          </label>
-                          <input
-                            id="hosted-payer-name"
-                            type="text"
-                            value={payerName}
-                            onChange={(e) => setPayerName(e.target.value)}
-                            placeholder="e.g. Ama Serwaa"
-                            className="w-full px-3.5 py-2.5 min-h-[44px] text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
-                          />
-                        </div>
-                      )}
-                      {enabledCustomerFields.includes('EMAIL') && (
-                        <div>
-                          <label htmlFor="hosted-receipt-email" className="block text-xs font-medium text-slate-700 mb-1.5">
-                            Email Address
-                          </label>
-                          <input
-                            id="hosted-receipt-email"
-                            type="email"
-                            value={receiptEmail}
-                            onChange={(e) => setReceiptEmail(e.target.value)}
-                            placeholder="you@example.com"
-                            className="w-full px-3.5 py-2.5 min-h-[44px] text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
-                          />
-                        </div>
-                      )}
-                      {enabledCustomerFields.includes('PHONE') && (
-                        <div>
-                          <label htmlFor="hosted-customer-phone" className="block text-xs font-medium text-slate-700 mb-1.5">
-                            Contact Phone Number
-                          </label>
-                          <input
-                            id="hosted-customer-phone"
-                            type="tel"
-                            value={customerPhoneInput}
-                            onChange={(e) => setCustomerPhoneInput(e.target.value)}
-                            placeholder="+233 24 000 0000"
-                            className="w-full px-3.5 py-2.5 min-h-[44px] text-sm font-mono border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
-                          />
-                        </div>
-                      )}
-                      {enabledCustomerFields.includes('COMPANY_TAX_ID') && (
-                        <div>
-                          <label htmlFor="hosted-company-tax" className="block text-xs font-medium text-slate-700 mb-1.5">
-                            Company Name &amp; Tax ID
-                          </label>
-                          <input
-                            id="hosted-company-tax"
-                            type="text"
-                            value={companyTaxId}
-                            onChange={(e) => setCompanyTaxId(e.target.value)}
-                            placeholder="Company Ltd · TIN / VAT"
-                            className="w-full px-3.5 py-2.5 min-h-[44px] text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
-                          />
-                        </div>
-                      )}
-                      {enabledCustomerFields.includes('DELIVERY_ADDRESS') && (
-                        <div className="sm:col-span-2">
-                          <label htmlFor="hosted-delivery-address" className="block text-xs font-medium text-slate-700 mb-1.5">
-                            Delivery / Shipping Address
-                          </label>
-                          <input
-                            id="hosted-delivery-address"
-                            type="text"
-                            value={deliveryAddress}
-                            onChange={(e) => setDeliveryAddress(e.target.value)}
-                            placeholder="Street address, neighborhood & city"
-                            className="w-full px-3.5 py-2.5 min-h-[44px] text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
-                          />
-                        </div>
-                      )}
-                      {enabledCustomerFields.includes('BILLING_ADDRESS') && (
-                        <div className="sm:col-span-2">
-                          <label htmlFor="hosted-billing-address" className="block text-xs font-medium text-slate-700 mb-1.5">
-                            Billing Address
-                          </label>
-                          <input
-                            id="hosted-billing-address"
-                            type="text"
-                            value={billingAddress}
-                            onChange={(e) => setBillingAddress(e.target.value)}
-                            placeholder="Billing street, city & postal code"
-                            className="w-full px-3.5 py-2.5 min-h-[44px] text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
-                          />
-                        </div>
-                      )}
-                      {enabledCustomerFields.includes('ORDER_NOTE') && (
-                        <div className="sm:col-span-2">
-                          <label htmlFor="hosted-order-note" className="block text-xs font-medium text-slate-700 mb-1.5">
-                            Order Note / Instructions
-                          </label>
-                          <input
-                            id="hosted-order-note"
-                            type="text"
-                            value={orderNote}
-                            onChange={(e) => setOrderNote(e.target.value)}
-                            placeholder="Add delivery instructions or order reference"
-                            className="w-full px-3.5 py-2.5 min-h-[44px] text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
-                          />
-                        </div>
-                      )}
-                    </div>
-
-                    {activeMobileLayout === '2in1' && (
-                      <div className="lg:hidden pt-1">
-                        <button
-                          type="button"
-                          onClick={() => setMobileStep('payment')}
-                          className="w-full py-2.5 px-4 min-h-[44px] text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-colors"
-                        >
-                          Continue to Payment Method →
-                        </button>
+                  {/* Read-Only Customer & Delivery Summary (when skipCustomerForm / looma_commerce handoff) */}
+                  {isSkipCustomerForm ? (
+                    <div
+                      data-testid="checkout-customer-readonly-summary"
+                      className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 space-y-2"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                          Customer &amp; delivery details
+                        </h2>
+                        <span className="text-[11px] font-medium text-slate-500">Verified from order</span>
                       </div>
-                    )}
-                  </div>
+                      <div className="text-sm font-semibold text-slate-900">
+                        {checkoutIntent?.customerName}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+                        {checkoutIntent?.customerEmail && <span>{checkoutIntent.customerEmail}</span>}
+                        {checkoutIntent?.customerPhone && (
+                          <span className="font-mono">{checkoutIntent.customerPhone}</span>
+                        )}
+                      </div>
+                      {formattedShippingAddress && (
+                        <div className="pt-2 border-t border-slate-200/80 text-xs text-slate-600 space-y-0.5">
+                          <div className="font-medium text-slate-700">Shipping address</div>
+                          {checkoutIntent?.shippingAddress?.name &&
+                            checkoutIntent.shippingAddress.name !== checkoutIntent.customerName && (
+                              <div className="text-slate-800">{checkoutIntent.shippingAddress.name}</div>
+                            )}
+                          <div>{formattedShippingAddress}</div>
+                          {checkoutIntent?.shippingAddress?.phone &&
+                            checkoutIntent.shippingAddress.phone !== checkoutIntent.customerPhone && (
+                              <div className="font-mono text-slate-500">
+                                {checkoutIntent.shippingAddress.phone}
+                              </div>
+                            )}
+                        </div>
+                      )}
+                      {formattedBillingAddress && formattedBillingAddress !== formattedShippingAddress && (
+                        <div className="pt-2 border-t border-slate-200/80 text-xs text-slate-600 space-y-0.5">
+                          <div className="font-medium text-slate-700">Billing address</div>
+                          <div>{formattedBillingAddress}</div>
+                        </div>
+                      )}
+                      {checkoutIntent?.note && (
+                        <div className="pt-2 border-t border-slate-200/80 text-xs text-slate-600">
+                          <span className="font-medium text-slate-700">Note:</span> {checkoutIntent.note}
+                        </div>
+                      )}
+                    </div>
+                  ) : showExternalCustomerForm ? (
+                    /* External Checkout Customer Information Form (Merchant/Session-configured fields) */
+                    <div
+                      data-testid="checkout-external-customer-form"
+                      className={`space-y-3 ${
+                        activeMobileLayout === '2in1' && mobileStep === 'payment' ? 'hidden lg:block' : 'block'
+                      }`}
+                    >
+                      <div>
+                        <h2 className="text-base font-semibold text-slate-900">Customer information</h2>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          Details requested by {recipientName} for this checkout.
+                        </p>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {renderedCustomerFields.includes('FULL_NAME') && (
+                          <div>
+                            <label htmlFor="hosted-payer-name" className="block text-xs font-medium text-slate-700 mb-1.5">
+                              Your Full Name
+                            </label>
+                            <input
+                              id="hosted-payer-name"
+                              type="text"
+                              value={payerName}
+                              onChange={(e) => setPayerName(e.target.value)}
+                              placeholder="Enter full name"
+                              className="w-full px-3.5 py-2.5 min-h-[44px] text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                            />
+                          </div>
+                        )}
+                        {renderedCustomerFields.includes('EMAIL') && (
+                          <div>
+                            <label htmlFor="hosted-receipt-email" className="block text-xs font-medium text-slate-700 mb-1.5">
+                              Email Address
+                            </label>
+                            <input
+                              id="hosted-receipt-email"
+                              type="email"
+                              value={receiptEmail}
+                              onChange={(e) => setReceiptEmail(e.target.value)}
+                              placeholder="Enter email address"
+                              className="w-full px-3.5 py-2.5 min-h-[44px] text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                            />
+                          </div>
+                        )}
+                        {renderedCustomerFields.includes('PHONE') && (
+                          <div>
+                            <label htmlFor="hosted-customer-phone" className="block text-xs font-medium text-slate-700 mb-1.5">
+                              Contact Phone Number
+                            </label>
+                            <input
+                              id="hosted-customer-phone"
+                              type="tel"
+                              value={customerPhoneInput}
+                              onChange={(e) => setCustomerPhoneInput(e.target.value)}
+                              placeholder="Enter phone number"
+                              className="w-full px-3.5 py-2.5 min-h-[44px] text-sm font-mono border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                            />
+                          </div>
+                        )}
+                        {renderedCustomerFields.includes('COMPANY_TAX_ID') && (
+                          <div>
+                            <label htmlFor="hosted-company-tax" className="block text-xs font-medium text-slate-700 mb-1.5">
+                              Company Name &amp; Tax ID
+                            </label>
+                            <input
+                              id="hosted-company-tax"
+                              type="text"
+                              value={companyTaxId}
+                              onChange={(e) => setCompanyTaxId(e.target.value)}
+                              placeholder="Enter company name and tax ID"
+                              className="w-full px-3.5 py-2.5 min-h-[44px] text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                            />
+                          </div>
+                        )}
+                        {renderedCustomerFields.includes('DELIVERY_ADDRESS') && (
+                          <div className="sm:col-span-2">
+                            <label htmlFor="hosted-delivery-address" className="block text-xs font-medium text-slate-700 mb-1.5">
+                              Delivery / Shipping Address
+                            </label>
+                            <input
+                              id="hosted-delivery-address"
+                              type="text"
+                              value={deliveryAddress}
+                              onChange={(e) => setDeliveryAddress(e.target.value)}
+                              placeholder="Street address, neighborhood & city"
+                              className="w-full px-3.5 py-2.5 min-h-[44px] text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                            />
+                          </div>
+                        )}
+                        {renderedCustomerFields.includes('BILLING_ADDRESS') && (
+                          <div className="sm:col-span-2">
+                            <label htmlFor="hosted-billing-address" className="block text-xs font-medium text-slate-700 mb-1.5">
+                              Billing Address
+                            </label>
+                            <input
+                              id="hosted-billing-address"
+                              type="text"
+                              value={billingAddress}
+                              onChange={(e) => setBillingAddress(e.target.value)}
+                              placeholder="Billing street, city & postal code"
+                              className="w-full px-3.5 py-2.5 min-h-[44px] text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                            />
+                          </div>
+                        )}
+                        {renderedCustomerFields.includes('ORDER_NOTE') && (
+                          <div className="sm:col-span-2">
+                            <label htmlFor="hosted-order-note" className="block text-xs font-medium text-slate-700 mb-1.5">
+                              Order Note / Instructions
+                            </label>
+                            <input
+                              id="hosted-order-note"
+                              type="text"
+                              value={orderNote}
+                              onChange={(e) => setOrderNote(e.target.value)}
+                              placeholder="Add delivery instructions or order reference"
+                              className="w-full px-3.5 py-2.5 min-h-[44px] text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                            />
+                          </div>
+                        )}
+                      </div>
+
+                      {activeMobileLayout === '2in1' && (
+                        <div className="lg:hidden pt-1">
+                          <button
+                            type="button"
+                            onClick={() => setMobileStep('payment')}
+                            className="w-full py-2.5 px-4 min-h-[44px] text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-colors"
+                          >
+                            Continue to Payment Method →
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ) : null}
 
                   {/* Payment Method Section */}
                   <div
-                    className={`space-y-4 pt-3 border-t border-slate-100 ${
-                      activeMobileLayout === '2in1' && mobileStep === 'details' ? 'hidden lg:block' : 'block'
+                    className={`space-y-4 ${
+                      isSkipCustomerForm || showExternalCustomerForm ? 'pt-3 border-t border-slate-100' : ''
+                    } ${
+                      activeMobileLayout === '2in1' && showExternalCustomerForm && mobileStep === 'details'
+                        ? 'hidden lg:block'
+                        : 'block'
                     }`}
                   >
                     <div>
@@ -1160,7 +1345,7 @@ export const HostedCheckoutPage: React.FC<HostedCheckoutPageProps> = ({
                             type="tel"
                             value={momoPhone}
                             onChange={(e) => setMomoPhone(e.target.value)}
-                            placeholder="+233 24 000 0000"
+                            placeholder="Enter mobile money number"
                             className="w-full px-3.5 py-2.5 min-h-[44px] text-sm font-mono border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
                           />
                         </div>
@@ -1179,7 +1364,7 @@ export const HostedCheckoutPage: React.FC<HostedCheckoutPageProps> = ({
                               type="text"
                               value={cardDisplayNumber}
                               onChange={(e) => setCardDisplayNumber(e.target.value)}
-                              placeholder="4242 •••• •••• 4242"
+                              placeholder="Enter card number"
                               className="w-full px-3.5 py-2.5 min-h-[44px] text-sm font-mono border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
                             />
                           </div>
@@ -1213,7 +1398,7 @@ export const HostedCheckoutPage: React.FC<HostedCheckoutPageProps> = ({
                           type="text"
                           value={walletHandle}
                           onChange={(e) => setWalletHandle(e.target.value)}
-                          placeholder="name@example.com"
+                          placeholder="Enter Looma email or phone"
                           className="w-full px-3.5 py-2.5 min-h-[44px] text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
                         />
                       </div>
@@ -1250,10 +1435,10 @@ export const HostedCheckoutPage: React.FC<HostedCheckoutPageProps> = ({
                           ? ` · Powered by ${checkoutIntent?.poweredByLabel || 'Looma Pay'}`
                           : ''}
                       </p>
-                      {checkoutIntent?.cancelUrl && (
+                      {safeCancelUrl && (
                         <p>
                           <a
-                            href={checkoutIntent.cancelUrl}
+                            href={safeCancelUrl}
                             className="font-medium text-slate-600 hover:text-slate-900 underline underline-offset-2"
                           >
                             Cancel and return to {recipientName}

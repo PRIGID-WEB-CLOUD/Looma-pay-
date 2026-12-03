@@ -12,6 +12,7 @@ const MIGRATION_FILES = [
   '0001_initial_looma_pay_schema.sql',
   '0002_flexible_checkout_sessions.sql',
   '0003_branding_apikeys_products.sql',
+  '0004_relational_ledger_persistence.sql',
 ];
 
 export interface DatabaseResetResult {

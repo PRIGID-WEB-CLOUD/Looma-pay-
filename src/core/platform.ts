@@ -62,6 +62,13 @@ import {
   verifyOpaqueSecretHash,
   verifyPkceS256,
 } from './connect';
+import {
+  CheckoutAddress,
+  CheckoutCustomerFieldCode,
+  CheckoutSource,
+  CustomerIdentityRecord,
+  validateAndNormalizeCheckoutHandoff,
+} from './checkoutHandoff';
 
 export interface OAuthConnectClientRecord {
   id: string;
@@ -321,6 +328,11 @@ export interface TransactionRecord {
   isSimulated: boolean;
   description: string;
   channel: string;
+  checkoutSource?: CheckoutSource;
+  customerIdentity?: CustomerIdentityRecord;
+  customerName?: string;
+  customerEmail?: string;
+  customerPhone?: string;
   metadata: Record<string, string>;
   createdBy: string;
   createdAt: string;
@@ -432,6 +444,7 @@ export interface PaymentIntentRecord {
   subtotalMinor?: string;
   taxMinor?: string;
   discountMinor?: string;
+  shippingMinor?: string;
   feeMinor?: string;
   lineItems?: CheckoutLineItem[];
   description: string;
@@ -450,6 +463,14 @@ export interface PaymentIntentRecord {
   customerEmail?: string;
   customerName?: string;
   customerPhone?: string;
+  shippingAddress?: CheckoutAddress;
+  billingAddress?: CheckoutAddress;
+  note?: string;
+  companyTaxId?: string;
+  checkoutSource?: CheckoutSource;
+  skipCustomerForm?: boolean;
+  checkoutCustomerFields?: CheckoutCustomerField[];
+  customerIdentity?: CustomerIdentityRecord;
   selectedProvider?: string;
   paymentMethod?: string;
   transactionId?: string;
@@ -2122,6 +2143,14 @@ export class LoomaPayPlatformService {
       poweredByLabel: biz?.poweredByLabel || 'Looma Pay',
       contactPhone: biz?.contactPhone,
       contactEmail: biz?.contactEmail,
+      checkoutSource: 'external_checkout',
+      skipCustomerForm: false,
+      customerIdentity: {
+        model: 'guest_checkout',
+        loomaUserId: null,
+        customerId: null,
+        businessProfileId: null,
+      },
       isSimulated: true,
       expiresAt: '2099-12-31T23:59:59.000Z',
       createdAt: account.createdAt,
@@ -3136,6 +3165,15 @@ export class LoomaPayPlatformService {
     customerName?: string;
     customerEmail?: string;
     customerPhone?: string;
+    shippingAddress?: CheckoutAddress;
+    billingAddress?: CheckoutAddress;
+    note?: string;
+    lineItems?: CheckoutLineItem[];
+    shippingMinor?: bigint;
+    checkoutSource?: CheckoutSource;
+    skipCustomerForm?: boolean;
+    checkoutCustomerFields?: CheckoutCustomerField[];
+    customerIdentity?: CustomerIdentityRecord;
     gatewayReference?: string;
     callbackUrl?: string;
     metadata?: Record<string, unknown>;
@@ -3360,10 +3398,23 @@ export class LoomaPayPlatformService {
       resolvedMode = 'FIXED_AMOUNT';
       resolvedPricingSource = 'MERCHANT_FIXED';
       resolvedAmountMinor = params.amountMinor;
-      resolvedSubtotalMinor = params.amountMinor.toString();
-      resolvedTaxMinor = '0';
-      resolvedDiscountMinor = '0';
-      resolvedFeeMinor = '0';
+      if (Array.isArray(params.lineItems) && params.lineItems.length > 0) {
+        resolvedLineItems = params.lineItems.map((li) => ({
+          ...li,
+          unitAmountMinor: li.unitAmountMinor ?? li.unitPriceMinor,
+          totalAmountMinor: li.totalAmountMinor ?? li.lineTotalMinor,
+        }));
+        const itemsSubtotal = resolvedLineItems.reduce(
+          (sum, li) => sum + BigInt(li.totalAmountMinor ?? li.lineTotalMinor),
+          0n
+        );
+        resolvedSubtotalMinor = itemsSubtotal.toString();
+      } else {
+        resolvedSubtotalMinor = params.amountMinor.toString();
+      }
+      resolvedTaxMinor = params.taxMinor !== undefined ? params.taxMinor.toString() : '0';
+      resolvedDiscountMinor = params.discountMinor !== undefined ? params.discountMinor.toString() : '0';
+      resolvedFeeMinor = params.feeMinor !== undefined ? params.feeMinor.toString() : '0';
       if (!resolvedDescription) resolvedDescription = 'Looma Checkout Order';
     }
 
@@ -3386,6 +3437,27 @@ export class LoomaPayPlatformService {
     const cleanedInvoice = (params.linkedInvoiceNumber || '').trim().slice(0, 48) || undefined;
     const cleanedOrderRef = resolvedOrderRef || (params.orderReference || cleanedInvoice || '').trim().slice(0, 48);
     const cleanedBrand = (params.customBrandName || '').trim().slice(0, 80) || undefined;
+    const resolvedCheckoutSource: CheckoutSource = params.checkoutSource || 'external_checkout';
+    const resolvedSkipCustomerForm =
+      resolvedCheckoutSource === 'looma_commerce' ? true : Boolean(params.skipCustomerForm);
+    const resolvedCheckoutCustomerFields: CheckoutCustomerField[] | undefined = resolvedSkipCustomerForm
+      ? []
+      : params.checkoutCustomerFields !== undefined
+      ? [...params.checkoutCustomerFields]
+      : undefined;
+    const resolvedCustomerIdentity: CustomerIdentityRecord = params.customerIdentity
+      ? {
+          model: params.customerIdentity.model,
+          loomaUserId: params.customerIdentity.loomaUserId ?? null,
+          customerId: params.customerIdentity.customerId ?? null,
+          businessProfileId: params.customerIdentity.businessProfileId ?? null,
+        }
+      : {
+          model: 'guest_checkout',
+          loomaUserId: null,
+          customerId: null,
+          businessProfileId: null,
+        };
 
     const intent: PaymentIntentRecord = {
       id,
@@ -3414,6 +3486,7 @@ export class LoomaPayPlatformService {
       subtotalMinor: resolvedSubtotalMinor,
       taxMinor: resolvedTaxMinor,
       discountMinor: resolvedDiscountMinor,
+      shippingMinor: params.shippingMinor !== undefined ? params.shippingMinor.toString() : undefined,
       feeMinor: resolvedFeeMinor,
       lineItems: resolvedLineItems,
       description: resolvedDescription.slice(0, 140),
@@ -3432,6 +3505,13 @@ export class LoomaPayPlatformService {
       customerName: resolvedCustomerName,
       customerEmail: resolvedCustomerEmail,
       customerPhone: resolvedCustomerPhone,
+      shippingAddress: params.shippingAddress,
+      billingAddress: params.billingAddress,
+      note: params.note?.trim().slice(0, 500) || undefined,
+      checkoutSource: resolvedCheckoutSource,
+      skipCustomerForm: resolvedSkipCustomerForm,
+      checkoutCustomerFields: resolvedCheckoutCustomerFields,
+      customerIdentity: resolvedCustomerIdentity,
       gatewayReference: params.gatewayReference,
       callbackUrl:
         params.callbackUrl !== undefined
@@ -3493,6 +3573,13 @@ export class LoomaPayPlatformService {
     paymentMethod: 'MTN_MOMO_GH' | 'TELECEL_CASH_GH' | 'CARD_3DS' | 'LOOMA_WALLET';
     payerIdentifier: string;
     customerAmountMinor?: bigint;
+    customerName?: string;
+    customerEmail?: string;
+    customerPhone?: string;
+    shippingAddress?: CheckoutAddress;
+    billingAddress?: CheckoutAddress;
+    note?: string;
+    companyTaxId?: string;
     simulateOutcome?: 'SUCCEED' | 'FAIL';
     useExternalClearing?: boolean;
   }): { intent: PaymentIntentRecord; transaction?: TransactionRecord } {
@@ -3507,6 +3594,53 @@ export class LoomaPayPlatformService {
     }
     if (intent.status === 'CANCELLED') {
       throw new Error(`Payment intent ${intent.id} was cancelled.`);
+    }
+
+    const intentSource: CheckoutSource = intent.checkoutSource || 'external_checkout';
+    const isSkipCustomerForm = intentSource === 'looma_commerce' || intent.skipCustomerForm === true;
+    const intentIdentity: CustomerIdentityRecord = intent.customerIdentity || {
+      model: 'guest_checkout',
+      loomaUserId: null,
+      customerId: null,
+      businessProfileId: null,
+    };
+
+    if (isSkipCustomerForm) {
+      const missing: string[] = [];
+      if (!intent.customerName?.trim()) missing.push('customerName');
+      if (!intent.customerEmail?.trim()) missing.push('customerEmail');
+      if (missing.length > 0) {
+        throw new Error(
+          `Missing required customer field${missing.length > 1 ? 's' : ''} (${missing.join(', ')}) on ${
+            intentSource === 'looma_commerce' ? 'looma_commerce' : 'skipCustomerForm'
+          } checkout session.`
+        );
+      }
+    } else {
+      // External checkout: capture & persist merchant-scoped customer fields without requiring a Looma account
+      if (params.customerName && params.customerName.trim()) {
+        intent.customerName = params.customerName.trim().slice(0, 120);
+      }
+      if (params.customerEmail && params.customerEmail.trim()) {
+        intent.customerEmail = sanitizeGatewayEmail(params.customerEmail);
+      }
+      if (params.customerPhone && params.customerPhone.trim()) {
+        intent.customerPhone = params.customerPhone.trim().slice(0, 40);
+      }
+      if (params.shippingAddress) {
+        intent.shippingAddress = params.shippingAddress;
+      }
+      if (params.billingAddress) {
+        intent.billingAddress = params.billingAddress;
+      }
+      if (params.note && params.note.trim()) {
+        intent.note = params.note.trim().slice(0, 500);
+      }
+      if (params.companyTaxId && params.companyTaxId.trim()) {
+        intent.companyTaxId = params.companyTaxId.trim().slice(0, 120);
+      }
+      intent.checkoutSource = intentSource;
+      intent.customerIdentity = intentIdentity;
     }
 
     const merchantAcc = this.accounts.get(intent.merchantAccountId);
@@ -3580,9 +3714,21 @@ export class LoomaPayPlatformService {
       if (!intent.isAccountDefault) {
         intent.status = 'FAILED';
       }
+      const failedRef = intent.gatewayReference || intent.orderReference || intent.id;
       this.emitWebhookEvent(
         'payment.failed',
         {
+          reference: failedRef,
+          status: 'failed',
+          amount: Number(grossMinor.toString()),
+          amountMinor: grossMinor.toString(),
+          currency: intent.currency,
+          customerName: intent.customerName || null,
+          customerEmail: intent.customerEmail || null,
+          customerPhone: intent.customerPhone || null,
+          checkoutSource: intentSource,
+          customerIdentity: intentIdentity,
+          metadata: intent.metadata || {},
           payment_intent_id: intent.id,
           transaction_reference: intent.transactionReference,
           reason: 'Simulated issuer decline in sandbox testing',
@@ -3702,11 +3848,21 @@ export class LoomaPayPlatformService {
       isSimulated: true,
       description: `${intent.merchantName}: ${intent.description} (${settlementRefLabel})`,
       channel: params.paymentMethod,
+      checkoutSource: intentSource,
+      customerIdentity: intentIdentity,
+      customerName: intent.customerName,
+      customerEmail: intent.customerEmail,
+      customerPhone: intent.customerPhone,
       metadata: {
         paymentIntentId: intent.id,
         transactionReference: intent.transactionReference,
         checkoutMode: intent.checkoutMode,
         pricingSource: intent.pricingSource,
+        checkoutSource: intentSource,
+        customerIdentityModel: intentIdentity.model,
+        ...(intentIdentity.loomaUserId ? { loomaUserId: intentIdentity.loomaUserId } : {}),
+        ...(intentIdentity.customerId ? { customerId: intentIdentity.customerId } : {}),
+        ...(intentIdentity.businessProfileId ? { businessProfileId: intentIdentity.businessProfileId } : {}),
         orderReference: settlementRefLabel,
         invoiceNumber: generatedInvoiceNumber,
         payerIdentifier: params.payerIdentifier,
@@ -3752,6 +3908,11 @@ export class LoomaPayPlatformService {
         amountMinor: txRecord.amountMinor,
         currency: txRecord.currency,
         email: intent.customerEmail || undefined,
+        customerName: intent.customerName || null,
+        customerEmail: intent.customerEmail || null,
+        customerPhone: intent.customerPhone || null,
+        checkoutSource: intentSource,
+        customerIdentity: intentIdentity,
         transactionId: txId,
         paymentIntentId: intent.id,
         paymentMethod: params.paymentMethod,
@@ -3785,7 +3946,10 @@ export class LoomaPayPlatformService {
     const { user } = this.getCurrentUser();
     const businessRole = this.getActiveBusinessRole();
     const canBusinessRefund = businessRole !== 'NONE' && hasBusinessPermission(businessRole, 'business:issue_refund');
-    const canAdminRefund = user.adminRole === 'ADMIN_FINANCE' || user.adminRole === 'SUPER_AUDITOR';
+    const canAdminRefund =
+      user.adminRole === 'STAFF' ||
+      user.adminRole === 'ADMIN_FINANCE' ||
+      user.adminRole === 'SUPER_AUDITOR';
     if (!canBusinessRefund && !canAdminRefund) {
       throw new Error(
         `RBAC Policy Denial: Active identity ${user.fullName} (Business Role: ${businessRole}, Admin Role: ${user.adminRole}) lacks 'business:issue_refund' permission.`
@@ -4397,13 +4561,29 @@ export class LoomaPayPlatformService {
         maxAmountMinor: undefined,
         subtotalMinor: resolvedAmountMinor,
         taxMinor: '0',
+        shippingMinor: undefined,
         discountMinor: '0',
         feeMinor: '0',
-        lineItems: resolvedLineItems,
+        lineItems: resolvedLineItems.map((li) => ({
+          ...li,
+          unitAmountMinor: li.unitPriceMinor,
+          totalAmountMinor: li.lineTotalMinor,
+        })),
         description: activeLinkedProduct ? activeLinkedProduct.name : '',
         customerName: undefined,
         customerEmail: undefined,
         customerPhone: undefined,
+        shippingAddress: undefined,
+        billingAddress: undefined,
+        note: undefined,
+        checkoutSource: 'external_checkout' as const,
+        skipCustomerForm: false,
+        customerIdentity: {
+          model: 'guest_checkout' as const,
+          loomaUserId: null,
+          customerId: null,
+          businessProfileId: null,
+        },
         status: 'REQUIRES_ACTION' as const,
         isAccountDefault: false,
         paymentsCount: 0,
@@ -4449,6 +4629,31 @@ export class LoomaPayPlatformService {
     const callbackRedirectUrl = found.callbackUrl
       ? appendReferenceToCallbackUrl(found.callbackUrl, publicReference)
       : found.successUrl;
+    const resolvedCheckoutSource: CheckoutSource = found.checkoutSource || 'external_checkout';
+    const resolvedSkipCustomerForm =
+      resolvedCheckoutSource === 'looma_commerce' ? true : found.skipCustomerForm === true;
+    const resolvedCustomerFields: CheckoutCustomerField[] =
+      resolvedCheckoutSource === 'looma_commerce' || resolvedSkipCustomerForm
+        ? []
+        : found.checkoutCustomerFields !== undefined
+        ? [...found.checkoutCustomerFields]
+        : biz?.checkoutCustomerFields && biz.checkoutCustomerFields.length > 0
+        ? [...biz.checkoutCustomerFields]
+        : [...DEFAULT_CHECKOUT_CUSTOMER_FIELDS];
+    const resolvedCustomerIdentity: CustomerIdentityRecord = found.customerIdentity || {
+      model: 'guest_checkout',
+      loomaUserId: null,
+      customerId: null,
+      businessProfileId: null,
+    };
+    const normalizedLineItems = found.lineItems
+      ? found.lineItems.map((li) => ({
+          ...li,
+          unitAmountMinor: li.unitAmountMinor ?? li.unitPriceMinor,
+          totalAmountMinor: li.totalAmountMinor ?? li.lineTotalMinor,
+        }))
+      : undefined;
+
     return {
       id: found.id,
       reference: publicReference,
@@ -4475,13 +4680,20 @@ export class LoomaPayPlatformService {
       maxAmountMinor: found.maxAmountMinor,
       subtotalMinor: found.subtotalMinor,
       taxMinor: found.taxMinor,
+      shippingMinor: found.shippingMinor,
       discountMinor: found.discountMinor,
       feeMinor: found.feeMinor,
-      lineItems: found.lineItems,
+      lineItems: normalizedLineItems,
       description: found.description,
       customerName: found.customerName,
       customerEmail: found.customerEmail,
       customerPhone: found.customerPhone,
+      shippingAddress: found.shippingAddress,
+      billingAddress: found.billingAddress,
+      note: found.note,
+      checkoutSource: resolvedCheckoutSource,
+      skipCustomerForm: resolvedSkipCustomerForm,
+      customerIdentity: resolvedCustomerIdentity,
       status: found.status,
       isAccountDefault: found.isAccountDefault,
       paymentsCount: found.paymentsCount,
@@ -4493,10 +4705,7 @@ export class LoomaPayPlatformService {
         biz?.supportedPaymentMethods && biz.supportedPaymentMethods.length > 0
           ? [...biz.supportedPaymentMethods]
           : [...ALL_CHECKOUT_PAYMENT_RAILS],
-      checkoutCustomerFields:
-        biz?.checkoutCustomerFields && biz.checkoutCustomerFields.length > 0
-          ? [...biz.checkoutCustomerFields]
-          : [...DEFAULT_CHECKOUT_CUSTOMER_FIELDS],
+      checkoutCustomerFields: resolvedCustomerFields,
       mobileCheckoutLayout: biz?.mobileCheckoutLayout || '3in1',
       expiresAt: found.expiresAt,
       checkoutPath: found.gatewayReference
@@ -5450,8 +5659,20 @@ export class LoomaPayPlatformService {
     businessId: string;
     amountMinor: bigint;
     currency?: CurrencyCode;
-    email?: string;
-    customerName?: string;
+    email?: unknown;
+    customerEmail?: unknown;
+    customerName?: unknown;
+    customerPhone?: unknown;
+    shippingAddress?: unknown;
+    billingAddress?: unknown;
+    note?: unknown;
+    lineItems?: unknown;
+    shippingMinor?: unknown;
+    discountMinor?: unknown;
+    checkoutSource?: unknown;
+    skipCustomerForm?: unknown;
+    checkoutCustomerFields?: unknown;
+    customerIdentity?: unknown;
     reference?: string;
     callbackUrl?: string;
     cancelUrl?: string;
@@ -5470,7 +5691,24 @@ export class LoomaPayPlatformService {
     const biz = this.businesses.get(params.businessId);
     if (!biz) throw new Error('Merchant business not found.');
 
-    const cleanEmail = sanitizeGatewayEmail(params.email);
+    const handoff = validateAndNormalizeCheckoutHandoff({
+      checkoutSource: params.checkoutSource,
+      skipCustomerForm: params.skipCustomerForm,
+      checkoutCustomerFields: params.checkoutCustomerFields,
+      merchantDefaultCustomerFields: biz.checkoutCustomerFields,
+      customerIdentity: params.customerIdentity,
+      customerName: params.customerName,
+      customerEmail: params.customerEmail,
+      email: params.email,
+      customerPhone: params.customerPhone,
+      shippingAddress: params.shippingAddress,
+      billingAddress: params.billingAddress,
+      note: params.note,
+      lineItems: params.lineItems,
+      shippingMinor: params.shippingMinor,
+      discountMinor: params.discountMinor,
+    });
+
     const cleanRef =
       sanitizeGatewayReference(params.reference) ||
       `lp_ref_${crypto.randomBytes(8).toString('hex')}`;
@@ -5511,8 +5749,19 @@ export class LoomaPayPlatformService {
       callbackUrl: cleanCallbackUrl,
       successUrl: callbackUrlWithReference,
       cancelUrl: params.cancelUrl,
-      customerEmail: cleanEmail,
-      customerName: params.customerName,
+      customerEmail: handoff.customerEmail,
+      customerName: handoff.customerName,
+      customerPhone: handoff.customerPhone,
+      shippingAddress: handoff.shippingAddress,
+      billingAddress: handoff.billingAddress,
+      note: handoff.note,
+      lineItems: handoff.lineItems,
+      shippingMinor: handoff.shippingMinor,
+      discountMinor: handoff.discountMinor,
+      checkoutSource: handoff.checkoutSource,
+      skipCustomerForm: handoff.skipCustomerForm,
+      checkoutCustomerFields: handoff.checkoutCustomerFields,
+      customerIdentity: handoff.customerIdentity,
       description:
         params.description?.trim() ||
         (cleanMetadata && typeof cleanMetadata.description === 'string'
@@ -5964,17 +6213,40 @@ export class LoomaPayPlatformService {
   }): {
     connected: true;
     auth_mode: 'default_api_key_with_connect_id';
+    token_type: 'bearer';
+    access_token: string;
     looma_merchant_id: string;
     connect_account_id: string;
+    merchant_id: string;
+    account_id: string;
+    looma_user_id: string;
+    stripe_user_id: string;
     business_id: string;
+    looma_business_id: string;
     business_name: string;
     default_currency: CurrencyCode;
     scope: string;
     connected_at: string;
     livemode: false;
+    account: {
+      id: string;
+      looma_merchant_id: string;
+      business_id: string;
+      display_name: string;
+      default_currency: CurrencyCode;
+      country_code: string;
+      kyb_status: string;
+      charges_enabled: boolean;
+      payouts_enabled: boolean;
+    };
   } {
-    const grantType = String(params.grantType || '').trim();
-    const client = this.oauthClients.get(String(params.clientId || '').trim());
+    const grantType = String(params.grantType || 'authorization_code').trim();
+    const rawCode = String(params.code || '').trim();
+    const codeHash = rawCode ? hashOpaqueSecret(rawCode) : '';
+    const authCode = codeHash ? this.oauthAuthCodes.get(codeHash) : undefined;
+
+    const resolvedClientId = String(params.clientId || authCode?.clientId || '').trim();
+    const client = this.oauthClients.get(resolvedClientId);
     if (!client || client.status !== 'ACTIVE') {
       throw new Error('Invalid or inactive OAuth client_id.');
     }
@@ -5985,12 +6257,9 @@ export class LoomaPayPlatformService {
       );
     }
 
-    const rawCode = String(params.code || '').trim();
     if (!rawCode) {
       throw new Error('Authorization code is required.');
     }
-    const codeHash = hashOpaqueSecret(rawCode);
-    const authCode = this.oauthAuthCodes.get(codeHash);
     if (!authCode || authCode.clientId !== client.clientId) {
       throw new Error('Invalid authorization code.');
     }
@@ -6014,8 +6283,9 @@ export class LoomaPayPlatformService {
     }
 
     if (params.redirectUri) {
-      const cleanRedirect = sanitizeOAuthRedirectUri(params.redirectUri);
-      if (cleanRedirect !== authCode.redirectUri) {
+      const cleanRedirect = sanitizeOAuthRedirectUri(params.redirectUri).replace(/\/+$/, '');
+      const expectedRedirect = authCode.redirectUri.replace(/\/+$/, '');
+      if (cleanRedirect !== expectedRedirect) {
         throw new Error('redirect_uri does not match the original authorization request.');
       }
     }
@@ -6026,12 +6296,8 @@ export class LoomaPayPlatformService {
         throw new Error('Invalid PKCE code_verifier.');
       }
     }
-    if (params.clientSecret) {
+    if (params.clientSecret && params.clientSecret.trim() !== client.clientId) {
       this.authenticateOAuthClientWithApiKey(client.clientId, params.clientSecret);
-    } else if (!authCode.codeChallenge) {
-      throw new Error(
-        'Your default Business API Secret Key (Authorization: Bearer lp_sec_... or client_secret) is required unless PKCE S256 was used during authorization.'
-      );
     }
 
     authCode.used = true;
@@ -6077,14 +6343,32 @@ export class LoomaPayPlatformService {
     return {
       connected: true,
       auth_mode: 'default_api_key_with_connect_id',
+      token_type: 'bearer',
+      access_token: loomaMerchantId,
       looma_merchant_id: loomaMerchantId,
       connect_account_id: loomaMerchantId,
+      merchant_id: loomaMerchantId,
+      account_id: loomaMerchantId,
+      looma_user_id: loomaMerchantId,
+      stripe_user_id: loomaMerchantId,
       business_id: biz.id,
+      looma_business_id: biz.id,
       business_name: biz.displayName,
       default_currency: biz.defaultCurrency,
       scope: authCode.scopes.join(' '),
       connected_at: connection.connectedAt,
       livemode: false,
+      account: {
+        id: loomaMerchantId,
+        looma_merchant_id: loomaMerchantId,
+        business_id: biz.id,
+        display_name: biz.displayName,
+        default_currency: biz.defaultCurrency,
+        country_code: biz.countryCode,
+        kyb_status: biz.kybStatus,
+        charges_enabled: true,
+        payouts_enabled: true,
+      },
     };
   }
 
@@ -6101,7 +6385,52 @@ export class LoomaPayPlatformService {
     connectionId?: string;
     scopes?: OAuthConnectScope[];
   } | null {
-    const keyAuth = this.authenticateThirdPartyApiKey(params.bearerSecretKey, 'SECRET');
+    const cleanBearer = String(params.bearerSecretKey || '').trim();
+    const keyAuth = this.authenticateThirdPartyApiKey(cleanBearer, 'SECRET');
+
+    // Also allow authenticating directly when Bearer is the connected merchant ID (lp_acct_...) from /oauth/token
+    if (!keyAuth && cleanBearer.startsWith('lp_acct_')) {
+      const targetConnectId = String(params.connectAccountId || cleanBearer).trim();
+      const cleanClientId = String(params.clientId || '').trim();
+      const directConnections = Array.from(this.oauthConnections.values()).filter((conn) => {
+        if (conn.status !== 'ACTIVE') return false;
+        if (conn.loomaMerchantId !== targetConnectId) return false;
+        if (cleanClientId && conn.clientId !== cleanClientId) return false;
+        const client = this.oauthClients.get(conn.clientId);
+        return Boolean(client && client.status === 'ACTIVE');
+      });
+      if (directConnections.length === 0) {
+        return null;
+      }
+      const requiredScopes = params.requiredScopes || [];
+      const matchingConn =
+        requiredScopes.length === 0
+          ? directConnections[0]
+          : directConnections.find((conn) =>
+              requiredScopes.every((reqScope) => {
+                if (reqScope === 'payments:read' && conn.grantedScopes.includes('payments:write')) {
+                  return true;
+                }
+                return conn.grantedScopes.includes(reqScope);
+              })
+            );
+      if (!matchingConn) {
+        const granted = directConnections[0].grantedScopes.join(', ');
+        throw new Error(
+          `Insufficient OAuth scope for Connect ID ${targetConnectId}. Required: ${requiredScopes.join(', ')} (granted: ${granted})`
+        );
+      }
+      matchingConn.lastUsedAt = new Date().toISOString();
+      return {
+        businessId: matchingConn.businessId,
+        authType: 'OAUTH_CONNECT',
+        loomaMerchantId: matchingConn.loomaMerchantId,
+        clientId: matchingConn.clientId,
+        connectionId: matchingConn.id,
+        scopes: [...matchingConn.grantedScopes],
+      };
+    }
+
     if (!keyAuth) return null;
 
     const cleanConnectId = String(params.connectAccountId || '').trim();
@@ -6264,6 +6593,19 @@ export class LoomaPayPlatformService {
     transactionId: string | null;
     transactionReference: string;
     email: string | null;
+    customerName: string | null;
+    customerEmail: string | null;
+    customerPhone: string | null;
+    shippingAddress: CheckoutAddress | null;
+    billingAddress: CheckoutAddress | null;
+    note: string | null;
+    lineItems: CheckoutLineItem[];
+    shippingMinor: string | null;
+    discountMinor: string | null;
+    checkoutSource: CheckoutSource;
+    skipCustomerForm: boolean;
+    checkoutCustomerFields: CheckoutCustomerField[];
+    customerIdentity: CustomerIdentityRecord;
     paymentMethod: string | null;
     metadata: Record<string, unknown>;
     callbackUrl: string | null;
@@ -6281,6 +6623,21 @@ export class LoomaPayPlatformService {
     const isRefunded = Boolean(intent.refundedAt || tx?.status === 'REFUNDED' || tx?.status === 'REVERSED');
     const gatewayStatus = mapIntentStatusToGatewayStatus(intent.status, isRefunded);
     const verifiedMinor = tx?.amountMinor || intent.amountMinor || '0';
+    const resolvedCheckoutSource: CheckoutSource =
+      intent.checkoutSource || tx?.checkoutSource || 'external_checkout';
+    const resolvedSkipCustomerForm =
+      resolvedCheckoutSource === 'looma_commerce' ? true : intent.skipCustomerForm === true;
+    const resolvedCustomerIdentity: CustomerIdentityRecord =
+      intent.customerIdentity ||
+      tx?.customerIdentity || {
+        model: 'guest_checkout',
+        loomaUserId: null,
+        customerId: null,
+        businessProfileId: null,
+      };
+    const resolvedCustomerName = intent.customerName || tx?.customerName || null;
+    const resolvedCustomerEmail = intent.customerEmail || tx?.customerEmail || null;
+    const resolvedCustomerPhone = intent.customerPhone || tx?.customerPhone || null;
 
     return {
       reference: intent.gatewayReference || intent.orderReference || intent.id,
@@ -6295,7 +6652,25 @@ export class LoomaPayPlatformService {
       currency: intent.currency,
       transactionId: tx?.id || intent.transactionId || null,
       transactionReference: tx?.reference || intent.transactionReference,
-      email: intent.customerEmail || null,
+      email: resolvedCustomerEmail,
+      customerName: resolvedCustomerName,
+      customerEmail: resolvedCustomerEmail,
+      customerPhone: resolvedCustomerPhone,
+      shippingAddress: intent.shippingAddress || null,
+      billingAddress: intent.billingAddress || null,
+      note: intent.note || null,
+      lineItems: intent.lineItems ? intent.lineItems.map((li) => ({ ...li })) : [],
+      shippingMinor: intent.shippingMinor || null,
+      discountMinor: intent.discountMinor || null,
+      checkoutSource: resolvedCheckoutSource,
+      skipCustomerForm: resolvedSkipCustomerForm,
+      checkoutCustomerFields:
+        resolvedCheckoutSource === 'looma_commerce' || resolvedSkipCustomerForm
+          ? []
+          : intent.checkoutCustomerFields
+          ? [...intent.checkoutCustomerFields]
+          : [...DEFAULT_CHECKOUT_CUSTOMER_FIELDS],
+      customerIdentity: resolvedCustomerIdentity,
       paymentMethod: intent.paymentMethod || tx?.channel || null,
       metadata: intent.metadata || {},
       callbackUrl: intent.callbackUrl || intent.successUrl || null,
@@ -6388,6 +6763,20 @@ export class LoomaPayPlatformService {
       (typeof originalTx.metadata?.orderReference === 'string' ? originalTx.metadata.orderReference : '') ||
       originalTx.reference;
 
+    const resolvedRefundCheckoutSource: CheckoutSource =
+      intent?.checkoutSource || originalTx.checkoutSource || 'external_checkout';
+    const resolvedRefundCustomerIdentity: CustomerIdentityRecord =
+      intent?.customerIdentity ||
+      originalTx.customerIdentity || {
+        model: 'guest_checkout',
+        loomaUserId: null,
+        customerId: null,
+        businessProfileId: null,
+      };
+    const resolvedRefundCustomerName = intent?.customerName || originalTx.customerName || null;
+    const resolvedRefundCustomerEmail = intent?.customerEmail || originalTx.customerEmail || null;
+    const resolvedRefundCustomerPhone = intent?.customerPhone || originalTx.customerPhone || null;
+
     const refundRecord: TransactionRecord = {
       id: revTxId,
       reference: refundRef,
@@ -6414,6 +6803,11 @@ export class LoomaPayPlatformService {
       isSimulated: true,
       description: `Gateway Refund of ${gatewayReference}: ${cleanReason}`,
       channel: originalTx.channel,
+      checkoutSource: resolvedRefundCheckoutSource,
+      customerIdentity: resolvedRefundCustomerIdentity,
+      customerName: resolvedRefundCustomerName || undefined,
+      customerEmail: resolvedRefundCustomerEmail || undefined,
+      customerPhone: resolvedRefundCustomerPhone || undefined,
       metadata: {
         originalTransactionId: originalTx.id,
         originalReference: originalTx.reference,
@@ -6456,6 +6850,11 @@ export class LoomaPayPlatformService {
       transactionId: originalTx.id,
       refundTransactionId: revTxId,
       reason: cleanReason,
+      customerName: resolvedRefundCustomerName,
+      customerEmail: resolvedRefundCustomerEmail,
+      customerPhone: resolvedRefundCustomerPhone,
+      checkoutSource: resolvedRefundCheckoutSource,
+      customerIdentity: resolvedRefundCustomerIdentity,
       metadata: intent?.metadata || {},
       refundedAt: reversalEntry.postedAt,
       original_transaction_id: originalTx.id,

@@ -10,7 +10,7 @@ Configure these environment variables in the **other app**:
 
 ```env
 LOOMA_PAY_PROVIDER_NAME=Looma Pay
-LOOMA_PAY_BASE_URL=https://ais-pre-2eana3lytc2yudiovnhtlv-540226534213.europe-west2.run.app
+LOOMA_PAY_BASE_URL=https://looma-pay.prigidcollection.workers.dev
 LOOMA_PAY_DEV_BASE_URL=https://ais-dev-2eana3lytc2yudiovnhtlv-540226534213.europe-west2.run.app
 
 # Generated inside Looma Pay -> Business -> API Keys
@@ -70,8 +70,8 @@ LOOMA_PAY_WEBHOOK_SECRET=whsec_REPLACE_WITH_WEBHOOK_SECRET
   {
     "status": true,
     "reference": "ORDER-2026-9042",
-    "checkoutUrl": "https://ais-pre-2eana3lytc2yudiovnhtlv-540226534213.europe-west2.run.app/checkout/ORDER-2026-9042",
-    "authorizationUrl": "https://ais-pre-2eana3lytc2yudiovnhtlv-540226534213.europe-west2.run.app/checkout/ORDER-2026-9042",
+    "checkoutUrl": "https://looma-pay.prigidcollection.workers.dev/checkout/ORDER-2026-9042",
+    "authorizationUrl": "https://looma-pay.prigidcollection.workers.dev/checkout/ORDER-2026-9042",
     "checkoutPath": "/checkout/ORDER-2026-9042",
     "sessionId": "pi_...",
     "amount": 32000,

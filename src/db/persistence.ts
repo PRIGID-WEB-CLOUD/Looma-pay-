@@ -4,6 +4,11 @@
 
 import crypto from 'crypto';
 import { getPgPool, isDatabaseConfigured, closePgPool } from './index.ts';
+import {
+  commitRelationalLedgerAndSnapshot,
+  hydrateLedgerFromRelational,
+  resetRelationalLedgerTracking,
+} from './relationalLedger.ts';
 import { LoomaPayPlatformService, type SerializedPlatformState } from '../core/platform.ts';
 import {
   ADMIN_ROLE_PERMISSIONS,
@@ -44,17 +49,22 @@ async function syncAccessPoliciesWithPostgres(pool: NonNullable<ReturnType<typeo
 
   const existingRoles = new Set(existing.rows.map((r) => r.role_code));
 
-  const defaults: { roleCode: string; domain: 'BUSINESS' | 'ADMIN'; permissions: PermissionAction[] }[] = [
+  const defaults: { roleCode: string; domain: string; permissions: PermissionAction[] }[] = [
     ...Object.entries(BUSINESS_ROLE_PERMISSIONS).map(([roleCode, permissions]) => ({
       roleCode,
-      domain: 'BUSINESS' as const,
+      domain: 'BUSINESS',
       permissions,
     })),
     ...Object.entries(ADMIN_ROLE_PERMISSIONS)
       .filter(([roleCode]) => roleCode !== 'NONE')
       .map(([roleCode, permissions]) => ({
         roleCode,
-        domain: 'ADMIN' as const,
+        domain:
+          roleCode === 'ADMIN_FINANCE'
+            ? 'ADMIN_FINANCE'
+            : roleCode === 'ADMIN_COMPLIANCE'
+            ? 'ADMIN_COMPLIANCE'
+            : 'ADMIN_OPS',
         permissions,
       })),
   ];
@@ -105,6 +115,7 @@ export function resetPersistenceTracking(): void {
   persistenceReady = false;
   persistenceError = null;
   lastSyncedUpdatedAtMs = 0;
+  resetRelationalLedgerTracking();
 }
 
 export async function initPostgresPersistence(
@@ -149,27 +160,21 @@ export async function initPostgresPersistence(
 
     if (existing.rows.length > 0 && existing.rows[0]?.state_json) {
       platform.hydrateState(existing.rows[0].state_json);
-      lastSyncedUpdatedAtMs = new Date(existing.rows[0].updated_at).getTime() || Date.now();
+      // Relational PostgreSQL tables are the authoritative ledger source of truth
+      const rel = await hydrateLedgerFromRelational(platform);
+      if (!rel.hydrated && (platform.ledger.listAccounts().length > 0 || platform.ledger.listJournalEntries().length > 0)) {
+        const committed = await commitRelationalLedgerAndSnapshot(platform);
+        lastSyncedUpdatedAtMs = committed.updatedAtMs;
+      } else {
+        lastSyncedUpdatedAtMs = new Date(existing.rows[0].updated_at).getTime() || Date.now();
+      }
       persistenceReady = true;
       persistenceError = null;
       return { backend: 'postgres', hydrated: true };
     }
 
-    const initialState = platform.exportState();
-    const inserted = await pool.query<{ updated_at: Date | string }>(
-      `INSERT INTO looma_runtime_state (id, schema_version, state_json, updated_at)
-       VALUES ($1, $2, $3::jsonb, NOW())
-       ON CONFLICT (id) DO UPDATE
-         SET schema_version = EXCLUDED.schema_version,
-             state_json = EXCLUDED.state_json,
-             updated_at = NOW()
-       RETURNING updated_at`,
-      [STATE_ROW_ID, initialState.schemaVersion, JSON.stringify(initialState)]
-    );
-
-    lastSyncedUpdatedAtMs = inserted.rows[0]?.updated_at
-      ? new Date(inserted.rows[0].updated_at).getTime()
-      : Date.now();
+    const committed = await commitRelationalLedgerAndSnapshot(platform);
+    lastSyncedUpdatedAtMs = committed.updatedAtMs;
     persistenceReady = true;
     persistenceError = null;
     return { backend: 'postgres', hydrated: false };
@@ -201,43 +206,35 @@ export async function syncStateFromPostgresIfNewer(
   }>(`SELECT state_json, updated_at FROM looma_runtime_state WHERE id = $1 LIMIT 1`, [STATE_ROW_ID]);
   if (row.rows.length > 0 && row.rows[0]?.state_json) {
     platform.hydrateState(row.rows[0].state_json);
+    await hydrateLedgerFromRelational(platform);
     lastSyncedUpdatedAtMs = new Date(row.rows[0].updated_at).getTime() || remoteMs;
     return true;
   }
   return false;
 }
 
-export function persistPlatformState(platform: LoomaPayPlatformService): Promise<void> {
+export function commitPlatformState(platform: LoomaPayPlatformService): Promise<void> {
   if (!isDatabaseConfigured() || !persistenceReady) {
     return Promise.resolve();
   }
   const pool = getPgPool();
   if (!pool) return Promise.resolve();
 
-  const snapshot = platform.exportState();
-  const payload = JSON.stringify(snapshot);
-
-  writeQueue = writeQueue
+  const txRun = writeQueue
     .catch(() => {
-      // Keep queue alive even if a prior write errored
+      // Keep queue alive after a prior rollback
     })
     .then(async () => {
-      const saved = await pool.query<{ updated_at: Date | string }>(
-        `INSERT INTO looma_runtime_state (id, schema_version, state_json, updated_at)
-         VALUES ($1, $2, $3::jsonb, NOW())
-         ON CONFLICT (id) DO UPDATE
-           SET schema_version = EXCLUDED.schema_version,
-               state_json = EXCLUDED.state_json,
-               updated_at = NOW()
-         RETURNING updated_at`,
-        [STATE_ROW_ID, snapshot.schemaVersion, payload]
-      );
-      if (saved.rows[0]?.updated_at) {
-        lastSyncedUpdatedAtMs = new Date(saved.rows[0].updated_at).getTime();
-      }
+      const committed = await commitRelationalLedgerAndSnapshot(platform);
+      lastSyncedUpdatedAtMs = committed.updatedAtMs;
     });
 
-  return writeQueue;
+  writeQueue = txRun.catch(() => {});
+  return txRun;
+}
+
+export function persistPlatformState(platform: LoomaPayPlatformService): Promise<void> {
+  return commitPlatformState(platform);
 }
 
 export async function flushAndClosePostgres(): Promise<void> {

@@ -110,7 +110,17 @@ export class DoubleEntryLedgerEngine {
         throw new Error(`Ledger account code already exists: ${params.code}`);
       }
     }
-    const id = params.id ?? crypto.randomUUID();
+    const id =
+      params.id ??
+      (params.isSystemAccount
+        ? (() => {
+            const hash = crypto
+              .createHash('sha256')
+              .update(`looma_ledger_account:${params.code}`)
+              .digest('hex');
+            return `${hash.slice(0, 8)}-${hash.slice(8, 12)}-4${hash.slice(13, 16)}-a${hash.slice(17, 20)}-${hash.slice(20, 32)}`;
+          })()
+        : crypto.randomUUID());
     const normalBalance = getNormalBalanceForClass(params.accountClass);
     const record: LedgerAccountRecord = Object.freeze({
       id,

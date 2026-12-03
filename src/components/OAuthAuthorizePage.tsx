@@ -207,9 +207,13 @@ export const OAuthAuthorizePage: React.FC<OAuthAuthorizePageProps> = ({
           codeChallengeMethod: oauthRequest.codeChallengeMethod,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
       if (!res.ok) {
-        setDecisionError(data.error || 'Unable to process authorization decision.');
+        setDecisionError(data?.error || `Unable to process authorization decision (HTTP ${res.status}).`);
+        return;
+      }
+      if (!data) {
+        setDecisionError('Server returned an invalid response. Please try again.');
         return;
       }
       if (data.snapshot) {
@@ -222,8 +226,8 @@ export const OAuthAuthorizePage: React.FC<OAuthAuthorizePageProps> = ({
         state: data.state,
         loomaMerchantId: data.loomaMerchantId,
       });
-    } catch {
-      setDecisionError('Network error while completing authorization.');
+    } catch (err: any) {
+      setDecisionError(err?.message || 'Network error while completing authorization.');
     } finally {
       setDecisionSubmitting(false);
     }
@@ -387,9 +391,6 @@ export const OAuthAuthorizePage: React.FC<OAuthAuthorizePageProps> = ({
                       <span>PKCE S256</span>
                     </span>
                   )}
-                </div>
-                <div className="font-mono text-[11px] text-slate-400 tabular-nums">
-                  Client ID: <span className="text-slate-600">{oauthRequest.client.clientId}</span>
                 </div>
               </div>
 
