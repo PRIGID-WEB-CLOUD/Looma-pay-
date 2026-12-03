@@ -17,6 +17,8 @@ import {
 const DARAJA_ALLOWED_ORIGINS = [
   "https://sandbox.safaricom.co.ke",
   "https://api.safaricom.co.ke",
+  "https://apisandbox.safaricom.et",
+  "https://api.safaricom.et",
 ];
 
 function formatDarajaTimestamp(date = new Date()) {
@@ -63,7 +65,11 @@ export function createSafaricomDarajaConnector(providerRecord, config = {}, opti
   const environment = config.environment === "production" ? "production" : "sandbox";
 
   const defaultOrigin =
-    environment === "production"
+    countryCode === "ET"
+      ? environment === "production"
+        ? "https://api.safaricom.et"
+        : "https://apisandbox.safaricom.et"
+      : environment === "production"
       ? "https://api.safaricom.co.ke"
       : "https://sandbox.safaricom.co.ke";
 

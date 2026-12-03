@@ -18,6 +18,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { PlatformSnapshot } from '../types';
+import { LoomaBrandMark } from './LoomaBrandMark';
 import { apiFetch } from '../utils/api';
 
 interface OAuthAuthorizePageProps {
@@ -258,12 +259,7 @@ export const OAuthAuthorizePage: React.FC<OAuthAuthorizePageProps> = ({
       <header className="bg-white border-b border-slate-200/90 sticky top-0 z-20">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5 shrink-0">
-            <div className="w-8 h-8 rounded-lg bg-[#0F172A] text-white flex items-center justify-center font-bold text-sm tracking-tight">
-              LP
-            </div>
-            <span className="text-sm font-bold text-slate-900 tracking-tight whitespace-nowrap">
-              Looma Pay
-            </span>
+            <LoomaBrandMark label="Looma Pay" size="md" tone="dark" />
           </div>
 
           <div className="hidden sm:flex items-center gap-2 text-xs font-medium text-slate-500 whitespace-nowrap">

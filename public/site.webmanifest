@@ -1,0 +1,17 @@
+{
+  "name": "Looma Pay",
+  "short_name": "Looma Pay",
+  "description": "Global financial technology, double-entry ledger, and payment orchestration infrastructure by Looma Group.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "/looma-logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

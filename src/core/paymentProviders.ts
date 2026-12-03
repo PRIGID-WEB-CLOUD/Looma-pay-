@@ -276,6 +276,8 @@ export function formatMaskedPaymentIdentifier(params: {
   identifierLast4: string;
   currency: CurrencyCode;
   expiry?: string;
+  dialPrefix?: string;
+  bankRail?: string;
 }): string {
   const cleanLast4 = extractLast4Digits(params.identifierLast4) || '0000';
   const matched =
@@ -283,7 +285,12 @@ export function formatMaskedPaymentIdentifier(params: {
     findPaymentProvider(params.provider, params.methodType);
 
   if (params.methodType === 'MOBILE_MONEY') {
+    const cleanDial =
+      typeof params.dialPrefix === 'string' && /^\+[0-9]{1,4}$/.test(params.dialPrefix.trim())
+        ? params.dialPrefix.trim()
+        : undefined;
     const prefix =
+      cleanDial ||
       matched?.dialPrefix ||
       (params.currency === 'KES' ? '+254' : params.currency === 'NGN' ? '+234' : '+233');
     return `${prefix} ••• ••• ${cleanLast4}`;
@@ -291,6 +298,7 @@ export function formatMaskedPaymentIdentifier(params: {
 
   if (params.methodType === 'BANK_ACCOUNT') {
     const rail =
+      params.bankRail ||
       matched?.bankRail ||
       (params.currency === 'USD'
         ? 'US_ACH'
@@ -308,9 +316,12 @@ export function formatMaskedPaymentIdentifier(params: {
       case 'EU_SEPA':
         return `SEPA •••• ${cleanLast4}`;
       case 'GHIPSS':
+      case 'GH':
         return `GHIPSS •••• ${cleanLast4}`;
       default:
-        return `BANK •••• ${cleanLast4}`;
+        return /^[A-Z]{2}$/.test(String(rail))
+          ? `${rail} BANK •••• ${cleanLast4}`
+          : `BANK •••• ${cleanLast4}`;
     }
   }
 

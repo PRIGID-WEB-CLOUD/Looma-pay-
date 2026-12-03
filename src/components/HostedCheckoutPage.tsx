@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { apiFetch } from '../utils/api';
 import { CheckoutBrandBadge } from './CheckoutBrandBadge';
+import { LoomaBrandMark } from './LoomaBrandMark';
 import { CheckoutSkeleton } from './CheckoutSkeleton';
 import {
   CHECKOUT_SKELETON_DURATION_MS,
@@ -27,6 +28,16 @@ import {
   formatCheckoutAddressLine,
   resolveHostedCheckoutCustomerMode,
 } from '../core/checkoutHandoff';
+import {
+  ConnectPhoneResolution,
+  mapDirectoryProviderToCheckoutRail,
+} from '../utils/connectDirectoryClient';
+import {
+  formatCardCvcInput,
+  formatCardExpiryInput,
+  formatCardNumberInput,
+  validateCheckoutCardInput,
+} from '../utils/cardValidation';
 
 interface PublicCheckoutLineItem {
   id: string;
@@ -208,12 +219,13 @@ export const HostedCheckoutPage: React.FC<HostedCheckoutPageProps> = ({
   const isEmbedMode = searchParams?.get('embed') === '1';
   const disableAutoRedirect = isEmbedMode || searchParams?.get('noredirect') === '1';
 
-  // Payment method & customer-entered amount state (CVV is never requested or stored)
+  // Payment method & customer-entered amount state
   const [railTab, setRailTab] = useState<PaymentRailTab>('MOBILE_MONEY');
   const [momoNetwork, setMomoNetwork] = useState<'MTN_MOMO_GH' | 'TELECEL_CASH_GH'>('MTN_MOMO_GH');
   const [momoPhone, setMomoPhone] = useState('');
   const [cardDisplayNumber, setCardDisplayNumber] = useState('');
   const [cardExpiry, setCardExpiry] = useState('');
+  const [cardCvc, setCardCvc] = useState('');
   const [walletHandle, setWalletHandle] = useState('');
   const [payerName, setPayerName] = useState('');
   const [receiptEmail, setReceiptEmail] = useState('');
@@ -230,6 +242,8 @@ export const HostedCheckoutPage: React.FC<HostedCheckoutPageProps> = ({
   const [receipt, setReceipt] = useState<PaymentReceipt | null>(null);
   const [redirectSecondsLeft, setRedirectSecondsLeft] = useState<number | null>(null);
   const [autoRedirectCancelled, setAutoRedirectCancelled] = useState(false);
+  const [momoResolution, setMomoResolution] = useState<ConnectPhoneResolution | null>(null);
+  const [momoResolveError, setMomoResolveError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -414,6 +428,67 @@ export const HostedCheckoutPage: React.FC<HostedCheckoutPageProps> = ({
   const formattedShippingAddress = formatCheckoutAddressLine(checkoutIntent?.shippingAddress);
   const formattedBillingAddress = formatCheckoutAddressLine(checkoutIntent?.billingAddress);
 
+  useEffect(() => {
+    if (railTab !== 'MOBILE_MONEY' || !allowMomoTab) {
+      setMomoResolution(null);
+      setMomoResolveError(null);
+      return;
+    }
+
+    const rawPhone = momoPhone.trim();
+    const compact = rawPhone.replace(/[\s\-().]/g, '');
+    const digits = compact.replace(/[^0-9]/g, '');
+    const isIntl = compact.startsWith('+') || compact.startsWith('00');
+    const inferredCountry =
+      currency === 'GHS' ? 'GH' : currency === 'KES' ? 'KE' : currency === 'NGN' ? 'NG' : null;
+
+    if (digits.length < 6 || (!isIntl && !inferredCountry)) {
+      setMomoResolution(null);
+      setMomoResolveError(null);
+      return;
+    }
+
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      const params = new URLSearchParams({ phone: rawPhone });
+      if (!isIntl && inferredCountry) {
+        params.set('country', inferredCountry);
+      }
+
+      fetch(`/v1/connect/directory/mobile-money/resolve?${params.toString()}`)
+        .then(async (res) => {
+          const data = await res.json();
+          if (cancelled) return;
+          if (!res.ok) {
+            setMomoResolution(null);
+            setMomoResolveError(digits.length >= 8 ? data.error || null : null);
+            return;
+          }
+          setMomoResolveError(null);
+          setMomoResolution(data);
+          if (data.confidence === 'prefix_match' && Array.isArray(data.matches) && data.matches.length > 0) {
+            const matchedRail = mapDirectoryProviderToCheckoutRail(
+              String(data.matches[0].id || ''),
+              supportedRails
+            );
+            if (matchedRail) {
+              setMomoNetwork(matchedRail);
+            }
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setMomoResolution(null);
+          }
+        });
+    }, 220);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [railTab, allowMomoTab, momoPhone, currency, checkoutIntent?.id]);
+
   async function handleSubmitPayment(e: React.FormEvent) {
     e.preventDefault();
     setFormError(null);
@@ -450,19 +525,28 @@ export const HostedCheckoutPage: React.FC<HostedCheckoutPageProps> = ({
         ? 'CARD_3DS'
         : 'LOOMA_WALLET';
 
-    const payerIdentifier =
+    let payerIdentifier =
       railTab === 'MOBILE_MONEY'
         ? momoPhone.trim()
         : railTab === 'CARD'
         ? cardDisplayNumber.trim()
         : walletHandle.trim();
 
-    if (!payerIdentifier) {
+    if (railTab === 'CARD') {
+      const cardCheck = validateCheckoutCardInput({
+        cardNumber: cardDisplayNumber,
+        cardExpiry,
+        cardCvc,
+      });
+      if (!cardCheck.valid) {
+        setFormError(cardCheck.error);
+        return;
+      }
+      payerIdentifier = cardCheck.sanitizedNumber;
+    } else if (!payerIdentifier) {
       setFormError(
         railTab === 'MOBILE_MONEY'
           ? 'Enter your mobile money number.'
-          : railTab === 'CARD'
-          ? 'Enter your card number.'
           : 'Enter your Looma email or mobile handle.'
       );
       return;
@@ -1321,76 +1405,129 @@ export const HostedCheckoutPage: React.FC<HostedCheckoutPageProps> = ({
 
                     {/* Method-Specific Inputs */}
                     {railTab === 'MOBILE_MONEY' && allowMomoTab && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                          <label htmlFor="hosted-momo-network" className="block text-xs font-medium text-slate-700 mb-1.5">
-                            Network
-                          </label>
-                          <select
-                            id="hosted-momo-network"
-                            value={momoNetwork}
-                            onChange={(e) => setMomoNetwork(e.target.value as 'MTN_MOMO_GH' | 'TELECEL_CASH_GH')}
-                            className="w-full px-3.5 py-2.5 min-h-[44px] text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                      <div className="space-y-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label htmlFor="hosted-momo-network" className="block text-xs font-medium text-slate-700 mb-1.5">
+                              Network
+                            </label>
+                            <select
+                              id="hosted-momo-network"
+                              value={momoNetwork}
+                              onChange={(e) => setMomoNetwork(e.target.value as 'MTN_MOMO_GH' | 'TELECEL_CASH_GH')}
+                              className="w-full px-3.5 py-2.5 min-h-[44px] text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                            >
+                              {allowMtn && <option value="MTN_MOMO_GH">MTN Mobile Money</option>}
+                              {allowTelecel && <option value="TELECEL_CASH_GH">Telecel Cash</option>}
+                            </select>
+                          </div>
+                          <div>
+                            <label htmlFor="hosted-momo-phone" className="block text-xs font-medium text-slate-700 mb-1.5">
+                              Mobile Number
+                            </label>
+                            <input
+                              id="hosted-momo-phone"
+                              type="tel"
+                              value={momoPhone}
+                              onChange={(e) => setMomoPhone(e.target.value)}
+                              placeholder="Enter mobile money number"
+                              className="w-full px-3.5 py-2.5 min-h-[44px] text-sm font-mono border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                            />
+                          </div>
+                        </div>
+                        {(momoResolution || momoResolveError) && (
+                          <div
+                            data-testid="hosted-momo-resolve-hint"
+                            className={`text-xs ${
+                              momoResolveError
+                                ? 'text-amber-700'
+                                : momoResolution?.confidence === 'prefix_match'
+                                ? 'text-emerald-700'
+                                : 'text-slate-500'
+                            }`}
                           >
-                            {allowMtn && <option value="MTN_MOMO_GH">MTN Mobile Money</option>}
-                            {allowTelecel && <option value="TELECEL_CASH_GH">Telecel Cash</option>}
-                          </select>
-                        </div>
-                        <div>
-                          <label htmlFor="hosted-momo-phone" className="block text-xs font-medium text-slate-700 mb-1.5">
-                            Mobile Number
-                          </label>
-                          <input
-                            id="hosted-momo-phone"
-                            type="tel"
-                            value={momoPhone}
-                            onChange={(e) => setMomoPhone(e.target.value)}
-                            placeholder="Enter mobile money number"
-                            className="w-full px-3.5 py-2.5 min-h-[44px] text-sm font-mono border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
-                          />
-                        </div>
+                            {momoResolveError ? (
+                              momoResolveError
+                            ) : momoResolution?.confidence === 'prefix_match' &&
+                              momoResolution.matches.length > 0 ? (
+                              <>
+                                Detected: <strong>{momoResolution.matches.map((m) => m.name).join(' / ')}</strong> ·{' '}
+                                {momoResolution.country_name} ({momoResolution.calling_code}, prefix{' '}
+                                {momoResolution.matched_prefix})
+                                {!mapDirectoryProviderToCheckoutRail(momoResolution.matches[0].id, supportedRails) &&
+                                  ' — select a supported checkout network above'}
+                              </>
+                            ) : momoResolution ? (
+                              `Verified country format: ${momoResolution.country_name} (${momoResolution.normalized_phone})`
+                            ) : null}
+                          </div>
+                        )}
                       </div>
                     )}
 
                     {railTab === 'CARD' && (
-                      <div className="space-y-3">
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                          <div className="sm:col-span-2">
-                            <label htmlFor="hosted-card-number" className="block text-xs font-medium text-slate-700 mb-1.5">
-                              Card Number
+                      <div className="space-y-3" data-testid="hosted-card-fields">
+                        <div>
+                          <label htmlFor="hosted-card-number" className="block text-xs font-medium text-slate-700 mb-1.5">
+                            Card Number
+                          </label>
+                          <input
+                            id="hosted-card-number"
+                            data-testid="hosted-card-number"
+                            type="text"
+                            inputMode="numeric"
+                            autoComplete="cc-number"
+                            value={cardDisplayNumber}
+                            onChange={(e) => setCardDisplayNumber(formatCardNumberInput(e.target.value))}
+                            placeholder="1234 5678 9012 3456"
+                            className="w-full px-3.5 py-2.5 min-h-[44px] text-sm font-mono border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                          />
+                        </div>
+                        <div className="grid grid-cols-2 gap-3">
+                          <div>
+                            <label htmlFor="hosted-card-exp" className="block text-xs font-medium text-slate-700 mb-1.5">
+                              Expiration Date
                             </label>
                             <input
-                              id="hosted-card-number"
+                              id="hosted-card-exp"
+                              data-testid="hosted-card-exp"
                               type="text"
-                              value={cardDisplayNumber}
-                              onChange={(e) => setCardDisplayNumber(e.target.value)}
-                              placeholder="Enter card number"
+                              inputMode="numeric"
+                              autoComplete="cc-exp"
+                              maxLength={7}
+                              value={cardExpiry}
+                              onChange={(e) => setCardExpiry(formatCardExpiryInput(e.target.value))}
+                              placeholder="MM/YY"
                               className="w-full px-3.5 py-2.5 min-h-[44px] text-sm font-mono border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
                             />
                           </div>
                           <div>
-                            <label htmlFor="hosted-card-exp" className="block text-xs font-medium text-slate-700 mb-1.5">
-                              Expiry
+                            <label htmlFor="hosted-card-cvc" className="block text-xs font-medium text-slate-700 mb-1.5">
+                              CVC / CVV
                             </label>
                             <input
-                              id="hosted-card-exp"
+                              id="hosted-card-cvc"
+                              data-testid="hosted-card-cvc"
                               type="text"
-                              value={cardExpiry}
-                              onChange={(e) => setCardExpiry(e.target.value)}
-                              placeholder="MM / YY"
+                              inputMode="numeric"
+                              autoComplete="cc-csc"
+                              maxLength={4}
+                              value={cardCvc}
+                              onChange={(e) => setCardCvc(formatCardCvcInput(e.target.value))}
+                              placeholder="123"
                               className="w-full px-3.5 py-2.5 min-h-[44px] text-sm font-mono border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
                             />
                           </div>
                         </div>
                         <p className="text-xs text-slate-500">
-                          Cards are verified via 3-D Secure tokenization. Security codes (CVV) are never stored.
+                          Cards are verified via 3-D Secure tokenization. Your CVC is used only for one-time authorization and never stored.
                         </p>
                       </div>
                     )}
 
                     {railTab === 'LOOMA_WALLET' && (
-                      <div>
-                        <label htmlFor="hosted-wallet-handle" className="block text-xs font-medium text-slate-700 mb-1.5">
+                      <div className="space-y-1.5">
+                        <label htmlFor="hosted-wallet-handle" className="block text-xs font-medium text-slate-700">
                           Looma Email or Phone
                         </label>
                         <input
@@ -1398,9 +1535,12 @@ export const HostedCheckoutPage: React.FC<HostedCheckoutPageProps> = ({
                           type="text"
                           value={walletHandle}
                           onChange={(e) => setWalletHandle(e.target.value)}
-                          placeholder="Enter Looma email or phone"
+                          placeholder="Enter your registered Looma email or phone"
                           className="w-full px-3.5 py-2.5 min-h-[44px] text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
                         />
+                        <p className="text-[11px] text-slate-500">
+                          Requires an existing signed-in Looma Pay account in {currency}. Non-Looma users should pay via Mobile Money or Card.
+                        </p>
                       </div>
                     )}
 
@@ -1429,11 +1569,18 @@ export const HostedCheckoutPage: React.FC<HostedCheckoutPageProps> = ({
                     </button>
 
                     <div className="text-xs text-slate-500 text-center space-y-1.5">
-                      <p>
-                        Instant settlement to {recipientName}
-                        {checkoutIntent?.showPoweredBy !== false
-                          ? ` · Powered by ${checkoutIntent?.poweredByLabel || 'Looma Pay'}`
-                          : ''}
+                      <p className="inline-flex items-center justify-center gap-1.5 flex-wrap">
+                        <span>Instant settlement to {recipientName}</span>
+                        {checkoutIntent?.showPoweredBy !== false && (
+                          <>
+                            <span>· Powered by</span>
+                            <LoomaBrandMark
+                              label={checkoutIntent?.poweredByLabel || 'Looma Pay'}
+                              size="xs"
+                              showWordmark
+                            />
+                          </>
+                        )}
                       </p>
                       {safeCancelUrl && (
                         <p>

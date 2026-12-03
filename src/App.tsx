@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { LoomaBrandMark } from './components/LoomaBrandMark';
 import {
   Menu,
   X,
@@ -679,9 +680,9 @@ export function App() {
                 e.preventDefault();
                 navigateTo(workspaceConfig.defaultPath);
               }}
-              className="text-base font-bold tracking-tight text-slate-900 whitespace-nowrap truncate"
+              className="min-w-0 inline-flex items-center"
             >
-              {brandWordmark}
+              <LoomaBrandMark label={brandWordmark} size="sm" />
             </a>
           </div>
         </div>
@@ -703,9 +704,9 @@ export function App() {
               e.preventDefault();
               navigateTo(workspaceConfig.defaultPath);
             }}
-            className="text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0"
+            className="shrink-0 inline-flex items-center"
           >
-            {brandWordmark}
+            <LoomaBrandMark label={brandWordmark} size="md" />
           </a>
         </div>
       </header>

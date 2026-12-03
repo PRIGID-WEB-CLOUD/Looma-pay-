@@ -137,6 +137,13 @@ export declare const MOBILE_MONEY_CATEGORIES: readonly ProviderCategory[];
 export declare const INTEGRATION_STATUSES: readonly IntegrationStatus[];
 export declare const SUPPORTED_OPERATIONS: readonly SupportedOperation[];
 
+export declare function registerDirectoryDataset(dataset: {
+  countries: CountryIndexEntry[];
+  brands: BrandRecord[];
+  metadataByCountry: Record<string, CountryMetadata>;
+  banksByCountry: Record<string, BankRecord[]>;
+  mobileMoneyByCountry: Record<string, MobileMoneyFile>;
+} | null): void;
 export declare function getSupportedCountries(): CountryIndexEntry[];
 export declare function getCountryMetadata(countryCode: string): CountryMetadata;
 export declare function hasBanksDataset(countryCode: string): boolean;
@@ -157,6 +164,47 @@ export declare function getBanksByCountryWithLogos(
   countryCode: string,
   options?: { clientId?: string | null; brandsBySlug?: Map<string, BrandRecord> }
 ): Array<ReturnType<typeof enrichBankWithLogo>>;
+
+export interface BankProviderRecord {
+  id: string;
+  provider_type: "bank";
+  name: string;
+  short_name: string;
+  slug: string;
+  code: string;
+  country: string;
+  country_name: string;
+  currency: string;
+  supported_currencies: string[];
+  type: "commercial" | "microfinance" | "development" | "mortgage" | "islamic";
+  brand_slug: string | null;
+  brand_domain: string | null;
+  website: string | null;
+  ussd: string | null;
+  aliases: string[];
+  integration_status: IntegrationStatus;
+}
+
+export interface BankProviderQueryOptions {
+  country?: string | null;
+  brand_slug?: string | null;
+  type?: string | null;
+  search?: string | null;
+}
+
+export declare function getBankProviderId(
+  countryCode: string,
+  bankOrSlug: string | Pick<BankRecord, "slug">
+): string;
+
+export declare function getBankProviders(
+  options?: BankProviderQueryOptions
+): BankProviderRecord[];
+
+export declare function getBankProvider(
+  countryOrBankId: string,
+  bankIdOrSlugOrCode?: string | null
+): BankProviderRecord | null;
 
 export declare function getMobileMoney(countryCode: string): MobileMoneyFile;
 export declare function getMobileMoneyProvider(

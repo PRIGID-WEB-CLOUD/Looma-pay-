@@ -129,7 +129,9 @@ test('Standard Payment Gateway full lifecycle: initialize -> checkout/:reference
     password: 'StrongPassword123!',
     defaultCurrency: 'GHS',
     businessName: 'Looma Commerce Ghana Ltd',
-    industry: 'E-Commerce',
+    industry: 'Retail & Commerce',
+    annualRevenue: '$100,000–$499,999',
+    employeeCount: '11–50',
   });
   const bizSnapshot = platform.runAsUser(bizLogin.user.id, () =>
     platform.getFullPlatformSnapshot({ scopeForUser: true })

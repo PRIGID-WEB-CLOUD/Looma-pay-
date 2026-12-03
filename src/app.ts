@@ -18,11 +18,38 @@ import {
   verifyRelationalLedgerIntegrity,
 } from "./db/relationalLedger";
 import { validateBusinessSettlementMethodType } from "./utils/businessSettlementMethods";
+import { connectDirectoryRouter } from "./connect/directoryRouter";
+import {
+  createConfiguredConnectorRegistry,
+  hasConfiguredConnectorExecution,
+  type EnvRecord,
+} from "./connect/connectorRegistry";
+import {
+  executeConfiguredCheckoutCollect,
+  executeConfiguredDisbursement,
+  resolveProviderIdForCheckout,
+  resolveProviderIdForTransferOrPayout,
+} from "./connect/connectorExecution";
 
-export function createLoomaPayApp(options?: { autoPersist?: boolean }) {
+export function createLoomaPayApp(options?: {
+  autoPersist?: boolean;
+  connectorEnv?: EnvRecord;
+  connectorFetch?: typeof globalThis.fetch;
+}) {
   const app = express();
+  const getConnectorRegistry = () =>
+    createConfiguredConnectorRegistry(options?.connectorEnv ?? process.env, {
+      fetch: options?.connectorFetch,
+    });
 
-  app.use(express.json({ limit: '1mb' }));
+  app.use(
+    express.json({
+      limit: '1mb',
+      verify: (req, _res, buf) => {
+        (req as any).rawBody = buf.toString('utf8');
+      },
+    })
+  );
   app.use(express.urlencoded({ extended: false, limit: '256kb' }));
 
   // Security headers
@@ -137,6 +164,7 @@ export function createLoomaPayApp(options?: { autoPersist?: boolean }) {
     if (
       req.path.startsWith('/developer/') ||
       req.path.startsWith('/connect/') ||
+      req.path.startsWith('/webhooks/') ||
       req.path.startsWith('/payments/') ||
       req.path === '/oauth/token' ||
       req.path === '/oauth/access_token' ||
@@ -245,7 +273,7 @@ export function createLoomaPayApp(options?: { autoPersist?: boolean }) {
       environment: process.env.APP_ENV || 'sandbox',
       database: persistence.backend,
       ledgerSource,
-      liveMoneyActive: false,
+      liveMoneyActive: hasConfiguredConnectorExecution(options?.connectorEnv ?? process.env),
       ledgerIntegrity,
       timestamp: new Date().toISOString(),
     });
@@ -266,6 +294,122 @@ export function createLoomaPayApp(options?: { autoPersist?: boolean }) {
       res.status(503).json({
         ready: false,
         error: err?.message || 'Failed to verify relational ledger readiness.',
+      });
+    }
+  });
+
+  // ============================================================================
+  // LOOMA PAY CONNECT DIRECTORY & RUNTIME CONNECTOR EXECUTION / WEBHOOKS
+  // ============================================================================
+  app.use('/v1/connect/directory', connectDirectoryRouter);
+
+  app.get('/v1/connect/connectors/:providerId/status/:transactionId', async (req: Request, res: Response) => {
+    try {
+      const providerId = String(req.params.providerId || '').trim().toLowerCase();
+      const transactionId = String(req.params.transactionId || '').trim();
+      const registry = getConnectorRegistry();
+      if (!registry.has(providerId)) {
+        return res.status(404).json({
+          error: `Connector '${providerId}' is not configured with live credentials in this runtime.`,
+        });
+      }
+      const connector = registry.get(providerId)!;
+      if (typeof connector.getTransactionStatus !== 'function') {
+        return res.status(400).json({
+          error: `Connector '${providerId}' does not support transaction status inquiry.`,
+        });
+      }
+      const status = await connector.getTransactionStatus(transactionId);
+      return res.json({ providerId, status });
+    } catch (err: any) {
+      return res.status(400).json({ error: err?.message || 'Unable to query transaction status.' });
+    }
+  });
+
+  app.get('/v1/connect/connectors/:providerId/balance', async (req: Request, res: Response) => {
+    try {
+      const providerId = String(req.params.providerId || '').trim().toLowerCase();
+      const registry = getConnectorRegistry();
+      if (!registry.has(providerId)) {
+        return res.status(404).json({
+          error: `Connector '${providerId}' is not configured with live credentials in this runtime.`,
+        });
+      }
+      const connector = registry.get(providerId)!;
+      if (typeof connector.getBalance !== 'function') {
+        return res.status(400).json({
+          error: `Connector '${providerId}' does not support balance inquiry.`,
+        });
+      }
+      const balance = await connector.getBalance();
+      return res.json({ providerId, balance });
+    } catch (err: any) {
+      return res.status(400).json({ error: err?.message || 'Unable to query connector balance.' });
+    }
+  });
+
+  app.post('/v1/webhooks/connect/:providerId', (req: Request, res: Response) => {
+    try {
+      const providerId = String(req.params.providerId || '').trim().toLowerCase();
+      const registry = getConnectorRegistry();
+      if (!registry.has(providerId)) {
+        return res.status(404).json({
+          error: `Connector '${providerId}' is not configured with live credentials in this runtime.`,
+        });
+      }
+      const connector = registry.get(providerId)!;
+      if (typeof connector.parseWebhook !== 'function') {
+        return res.status(400).json({
+          error: `Connector '${providerId}' does not support inbound webhooks.`,
+        });
+      }
+      const normalizedHeaders: Record<string, string> = {};
+      for (const [k, v] of Object.entries(req.headers)) {
+        if (typeof v === 'string') {
+          normalizedHeaders[k] = v;
+        } else if (Array.isArray(v) && v.length > 0) {
+          normalizedHeaders[k] = v[0];
+        }
+      }
+      const event = connector.parseWebhook({
+        headers: normalizedHeaders,
+        body: req.body,
+        rawBody: typeof (req as any).rawBody === 'string' ? (req as any).rawBody : undefined,
+      });
+
+      let settledIntentId: string | null = null;
+      if (event.status === 'succeeded' && event.referenceId) {
+        const candidateIntent = loomaPayPlatform.getPublicPaymentIntentById(event.referenceId);
+        if (candidateIntent && candidateIntent.status !== 'SUCCEEDED' && candidateIntent.status !== 'CANCELLED') {
+          const defaultMethod = candidateIntent.supportedPaymentMethods?.[0] || 'MTN_MOMO_GH';
+          const settled = loomaPayPlatform.confirmPaymentIntent({
+            paymentIntentId: candidateIntent.id,
+            paymentMethod: defaultMethod,
+            payerIdentifier:
+              event.transactionId || event.providerReceiptNumber || event.referenceId,
+            customerName: candidateIntent.customerName || 'Verified Webhook Customer',
+            customerEmail: candidateIntent.customerEmail,
+            customerPhone: candidateIntent.customerPhone,
+            simulateOutcome: 'SUCCEED',
+            useExternalClearing: true,
+          });
+          settled.intent.isSimulated = false;
+          if (settled.transaction) {
+            settled.transaction.isSimulated = false;
+          }
+          settledIntentId = candidateIntent.id;
+        }
+      }
+
+      return res.json({
+        received: true,
+        providerId,
+        event,
+        settledIntentId,
+      });
+    } catch (err: any) {
+      return res.status(400).json({
+        error: err?.message || 'Invalid provider webhook payload or signature.',
       });
     }
   });
@@ -395,17 +539,43 @@ export function createLoomaPayApp(options?: { autoPersist?: boolean }) {
   // ============================================================================
   app.post('/v1/auth/register', (req: Request, res: Response) => {
     try {
-      const { accountType, fullName, email, password, phone, defaultCurrency, businessName, industry } =
-        req.body || {};
+      const {
+        accountType,
+        fullName,
+        email,
+        password,
+        phone,
+        countryCode,
+        defaultCurrency,
+        businessName,
+        industry,
+        annualRevenue,
+        employeeCount,
+        websiteUrl,
+        socialLinks,
+      } = req.body || {};
+      if (
+        defaultCurrency !== undefined &&
+        defaultCurrency !== null &&
+        defaultCurrency !== '' &&
+        !isSupportedCurrency(String(defaultCurrency))
+      ) {
+        return res.status(400).json({ error: `Unsupported currency: ${defaultCurrency}` });
+      }
       const result = loomaPayPlatform.registerAccount({
         accountType,
         fullName: String(fullName || ''),
         email: String(email || ''),
         password: String(password || ''),
         phone: typeof phone === 'string' ? phone : undefined,
-        defaultCurrency: isSupportedCurrency(defaultCurrency) ? defaultCurrency : 'USD',
+        countryCode: typeof countryCode === 'string' ? countryCode : undefined,
+        defaultCurrency: defaultCurrency ? (defaultCurrency as CurrencyCode) : undefined,
         businessName: typeof businessName === 'string' ? businessName : undefined,
         industry: typeof industry === 'string' ? industry : undefined,
+        annualRevenue: typeof annualRevenue === 'string' ? annualRevenue : undefined,
+        employeeCount: typeof employeeCount === 'string' ? employeeCount : undefined,
+        websiteUrl: typeof websiteUrl === 'string' ? websiteUrl : undefined,
+        socialLinks: socialLinks !== undefined ? socialLinks : undefined,
       });
       const snapshot = loomaPayPlatform.runAsUser(result.user.id, () =>
         loomaPayPlatform.getFullPlatformSnapshot({ scopeForUser: true })
@@ -664,7 +834,7 @@ export function createLoomaPayApp(options?: { autoPersist?: boolean }) {
   });
 
   // TRANSFERS (Looma Connect by Email/Name or Account, Mobile Money, Bank)
-  app.post('/v1/transfers', (req: Request, res: Response) => {
+  app.post('/v1/transfers', async (req: Request, res: Response) => {
     try {
       const {
         senderAccountId,
@@ -677,6 +847,7 @@ export function createLoomaPayApp(options?: { autoPersist?: boolean }) {
         amountDisplay,
         description,
         idempotencyKey,
+        providerId: explicitProviderId,
       } = req.body;
 
       const channel = transferChannel || 'INTERNAL_LEDGER';
@@ -696,6 +867,37 @@ export function createLoomaPayApp(options?: { autoPersist?: boolean }) {
       const sender = loomaPayPlatform.getAccount(senderAccountId);
       const curr: CurrencyCode = isSupportedCurrency(currency) ? currency : sender.currency;
       const parsed = parseDisplayAmountToMinor(String(amountDisplay), curr);
+      const effectiveIdempotencyKey = idempotencyKey || `trf-${Date.now()}`;
+      const effectiveIdentifier =
+        recipientIdentifier || recipientQuery || recipientAccountId || 'EXT-RECIPIENT';
+
+      // Pre-validate sender ledger available balance before invoking any external disbursement rail
+      const senderBal = loomaPayPlatform.ledger.getAccountBalance(sender.ledgerAccountId);
+      if (senderBal.availableBalanceMinor < parsed.amountMinor) {
+        return res.status(400).json({
+          error: `Insufficient available funds in ${sender.label} for this transfer.`,
+        });
+      }
+
+      let connectorExecution = { executed: false, providerId: null as string | null };
+      if (channel === 'MOBILE_MONEY' || channel === 'BANK_TRANSFER') {
+        const resolvedProviderId = resolveProviderIdForTransferOrPayout({
+          channelOrType: channel,
+          recipientIdentifier: effectiveIdentifier,
+          recipientLabel: typeof recipientLabel === 'string' ? recipientLabel : '',
+          explicitProviderId: typeof explicitProviderId === 'string' ? explicitProviderId : null,
+        });
+        connectorExecution = await executeConfiguredDisbursement({
+          registry: getConnectorRegistry(),
+          providerId: resolvedProviderId,
+          amountNumber: Number(parsed.amountMinor) / 100,
+          currency: curr,
+          recipientIdentifier: effectiveIdentifier,
+          recipientName: typeof recipientLabel === 'string' ? recipientLabel.trim() : undefined,
+          referenceId: effectiveIdempotencyKey,
+          reason: typeof description === 'string' && description.trim() ? description.trim() : undefined,
+        });
+      }
 
       const tx = loomaPayPlatform.executeTransfer({
         senderAccountId,
@@ -703,14 +905,21 @@ export function createLoomaPayApp(options?: { autoPersist?: boolean }) {
         recipientQuery: typeof recipientQuery === 'string' ? recipientQuery.trim() : undefined,
         transferChannel: channel,
         recipientLabel: typeof recipientLabel === 'string' ? recipientLabel.trim() : '',
-        recipientIdentifier: recipientIdentifier || recipientQuery || recipientAccountId || 'EXT-RECIPIENT',
+        recipientIdentifier: effectiveIdentifier,
         currency: curr,
         amountMinor: parsed.amountMinor,
         description: typeof description === 'string' ? description.trim() : '',
-        idempotencyKey: idempotencyKey || `trf-${Date.now()}`,
+        idempotencyKey: effectiveIdempotencyKey,
       });
+      if (connectorExecution.executed) {
+        tx.isSimulated = false;
+      }
 
-      res.status(201).json({ transaction: tx, snapshot: getSnapshotForRequest(req) });
+      res.status(201).json({
+        transaction: tx,
+        connectorExecution,
+        snapshot: getSnapshotForRequest(req),
+      });
     } catch (err: any) {
       res.status(400).json({ error: err.message });
     }
@@ -1393,7 +1602,7 @@ export function createLoomaPayApp(options?: { autoPersist?: boolean }) {
     return res.json({ intent });
   });
 
-  app.post('/v1/public/checkout/:id/complete', (req: Request, res: Response) => {
+  app.post('/v1/public/checkout/:id/complete', async (req: Request, res: Response) => {
     try {
       const requestedId = String(req.params.id || '');
       let existing = loomaPayPlatform.getPublicPaymentIntentById(requestedId);
@@ -1587,8 +1796,31 @@ export function createLoomaPayApp(options?: { autoPersist?: boolean }) {
         }
       }
 
-      const hasAuthenticatedSession = Boolean((req as any).authUser);
-      const result = loomaPayPlatform.confirmPaymentIntent({
+      const bearerTok = extractBearerToken(req);
+      const cookieTok = extractSessionCookie(req);
+      const sessionUser =
+        (bearerTok ? loomaPayPlatform.verifySessionToken(bearerTok) : null) ||
+        (cookieTok ? loomaPayPlatform.verifySessionToken(cookieTok) : null);
+
+      const resolvedCheckoutProviderId = resolveProviderIdForCheckout({
+        paymentMethod,
+        payerIdentifier,
+        explicitProviderId: typeof req.body?.providerId === 'string' ? req.body.providerId : null,
+      });
+      const finalAmountMinor = customerAmountMinor ?? BigInt(existing.amountMinor || '0');
+      const connectorExecution = await executeConfiguredCheckoutCollect({
+        registry: getConnectorRegistry(),
+        providerId: resolvedCheckoutProviderId,
+        amountNumber: Number(finalAmountMinor) / 100,
+        currency: existing.currency,
+        payerIdentifier,
+        referenceId: existing.id,
+        description: existing.description || `${existing.merchantName} Hosted Checkout`,
+        callbackUrl: existing.callbackRedirectUrl || existing.successUrl,
+        successUrl: existing.successUrl,
+      });
+
+      const confirmPayload = {
         paymentIntentId: existing.id,
         paymentMethod,
         payerIdentifier,
@@ -1600,9 +1832,20 @@ export function createLoomaPayApp(options?: { autoPersist?: boolean }) {
         billingAddress,
         note,
         companyTaxId,
-        simulateOutcome: 'SUCCEED',
-        useExternalClearing: !hasAuthenticatedSession,
-      });
+        simulateOutcome: 'SUCCEED' as const,
+        useExternalClearing: !sessionUser,
+      };
+      const result = sessionUser
+        ? loomaPayPlatform.runAsUser(sessionUser.id, () =>
+            loomaPayPlatform.confirmPaymentIntent(confirmPayload)
+          )
+        : loomaPayPlatform.confirmPaymentIntent(confirmPayload);
+      if (connectorExecution.executed) {
+        result.intent.isSimulated = false;
+        if (result.transaction) {
+          result.transaction.isSimulated = false;
+        }
+      }
 
       const updatedPublicIntent = loomaPayPlatform.getPublicPaymentIntentById(existing.id);
       const canonicalReference =
@@ -1617,6 +1860,7 @@ export function createLoomaPayApp(options?: { autoPersist?: boolean }) {
       return res.status(201).json({
         intent: updatedPublicIntent,
         reference: canonicalReference,
+        connectorExecution,
         callbackRedirectUrl: updatedPublicIntent?.callbackRedirectUrl || updatedPublicIntent?.successUrl || null,
         receipt: {
           reference: canonicalReference,
@@ -1638,6 +1882,7 @@ export function createLoomaPayApp(options?: { autoPersist?: boolean }) {
             businessProfileId: null,
           },
           paymentMethod,
+          connectorExecution,
           recipientName: existing.merchantName,
           title: existing.description,
           paidAt: result.transaction?.createdAt || new Date().toISOString(),
@@ -1669,36 +1914,121 @@ export function createLoomaPayApp(options?: { autoPersist?: boolean }) {
   });
 
   // PAYOUTS & DUAL APPROVAL (Business Account Only)
-  app.post('/v1/businesses/:id/payouts', (req: Request, res: Response) => {
+  app.post('/v1/businesses/:id/payouts', async (req: Request, res: Response) => {
     if (!requireAccountType(req, res, 'BUSINESS')) return;
     try {
-      const { sourceAccountId, destinationType, destinationProvider, destinationAccountMasked, destinationName, amountDisplay } =
-        req.body;
-      if (!sourceAccountId || !amountDisplay || !destinationName) {
-        return res.status(400).json({ error: 'Source account, destination name, and amount are required.' });
+      const {
+        sourceAccountId,
+        destinationType,
+        destinationProvider,
+        destinationAccountMasked,
+        destinationName,
+        amountDisplay,
+        providerId: explicitProviderId,
+      } = req.body;
+      const cleanProvider = typeof destinationProvider === 'string' ? destinationProvider.trim() : '';
+      const cleanDestAccount =
+        typeof destinationAccountMasked === 'string' ? destinationAccountMasked.trim() : '';
+      const cleanDestName = typeof destinationName === 'string' ? destinationName.trim() : '';
+
+      if (!sourceAccountId || !amountDisplay || !cleanDestName || !cleanProvider || !cleanDestAccount) {
+        return res.status(400).json({
+          error: 'Source account, destination bank or mobile money provider, account/wallet number, recipient name, and amount are required.',
+        });
       }
       const acc = loomaPayPlatform.getAccount(sourceAccountId);
       const parsed = parseDisplayAmountToMinor(String(amountDisplay), acc.currency);
+      const normalizedDestType = destinationType === 'MOBILE_MONEY' ? 'MOBILE_MONEY' : 'BANK_ACCOUNT';
+
+      // Pre-validate available ledger balance and check dual-control threshold before external disbursement
+      const sourceBal = loomaPayPlatform.ledger.getAccountBalance(acc.ledgerAccountId);
+      if (sourceBal.availableBalanceMinor < parsed.amountMinor) {
+        return res.status(400).json({
+          error: `Insufficient available balance in ${acc.label} for payout.`,
+        });
+      }
+      const activeBiz = loomaPayPlatform.getActiveBusiness();
+      const requiresDualApproval =
+        acc.ownerType === 'BUSINESS' &&
+        activeBiz !== undefined &&
+        parsed.amountMinor >= BigInt(activeBiz.dualApprovalThresholdMinor);
+
+      const resolvedProviderId = resolveProviderIdForTransferOrPayout({
+        channelOrType: normalizedDestType,
+        recipientIdentifier: cleanDestAccount,
+        recipientLabel: cleanDestName,
+        destinationProvider: cleanProvider,
+        explicitProviderId: typeof explicitProviderId === 'string' ? explicitProviderId : null,
+      });
+
+      let connectorExecution = { executed: false, providerId: resolvedProviderId };
+      if (!requiresDualApproval) {
+        connectorExecution = await executeConfiguredDisbursement({
+          registry: getConnectorRegistry(),
+          providerId: resolvedProviderId,
+          amountNumber: Number(parsed.amountMinor) / 100,
+          currency: acc.currency,
+          recipientIdentifier: cleanDestAccount,
+          recipientName: cleanDestName,
+          referenceId: `po-${Date.now()}`,
+          reason: `Business Payout to ${cleanDestName}`,
+        });
+      }
 
       const payout = loomaPayPlatform.initiatePayout({
         sourceAccountId,
-        destinationType: destinationType || 'BANK_ACCOUNT',
-        destinationProvider: destinationProvider || 'Ecobank Ghana (GHIPSS)',
-        destinationAccountMasked: destinationAccountMasked || 'GH44 ECOB **** **** 8821',
-        destinationName,
+        destinationType: normalizedDestType,
+        destinationProvider: cleanProvider,
+        destinationAccountMasked: cleanDestAccount,
+        destinationName: cleanDestName,
         amountMinor: parsed.amountMinor,
       });
-      res.status(201).json({ payout, snapshot: getSnapshotForRequest(req) });
+      if (connectorExecution.executed) {
+        payout.isSimulated = false;
+      }
+      res.status(201).json({
+        payout,
+        connectorExecution,
+        snapshot: getSnapshotForRequest(req),
+      });
     } catch (err: any) {
       res.status(400).json({ error: err.message });
     }
   });
 
-  app.post('/v1/payouts/:id/approve', (req: Request, res: Response) => {
+  app.post('/v1/payouts/:id/approve', async (req: Request, res: Response) => {
     if (!requireAccountType(req, res, 'BUSINESS')) return;
     try {
-      const payout = loomaPayPlatform.approveDualControlPayout(String(req.params.id));
-      res.json({ payout, snapshot: getSnapshotForRequest(req) });
+      const payoutId = String(req.params.id);
+      const snapBefore = getSnapshotForRequest(req);
+      const pendingPayout = snapBefore.payouts.find((p) => p.id === payoutId);
+      let connectorExecution = { executed: false, providerId: null as string | null };
+
+      if (pendingPayout && pendingPayout.status === 'PENDING_APPROVAL') {
+        const resolvedProviderId = resolveProviderIdForTransferOrPayout({
+          channelOrType: pendingPayout.destinationType,
+          recipientIdentifier: pendingPayout.destinationAccountMasked,
+          recipientLabel: pendingPayout.destinationName,
+          destinationProvider: pendingPayout.destinationProvider,
+          explicitProviderId: typeof req.body?.providerId === 'string' ? req.body.providerId : null,
+        });
+        connectorExecution = await executeConfiguredDisbursement({
+          registry: getConnectorRegistry(),
+          providerId: resolvedProviderId,
+          amountNumber: Number(BigInt(pendingPayout.amountMinor)) / 100,
+          currency: pendingPayout.currency,
+          recipientIdentifier: pendingPayout.destinationAccountMasked,
+          recipientName: pendingPayout.destinationName,
+          referenceId: payoutId,
+          reason: `Dual-Approved Business Payout ${payoutId}`,
+        });
+      }
+
+      const payout = loomaPayPlatform.approveDualControlPayout(payoutId);
+      if (connectorExecution.executed) {
+        payout.isSimulated = false;
+      }
+      res.json({ payout, connectorExecution, snapshot: getSnapshotForRequest(req) });
     } catch (err: any) {
       res.status(400).json({ error: err.message });
     }
@@ -1778,7 +2108,7 @@ export function createLoomaPayApp(options?: { autoPersist?: boolean }) {
   app.post('/v1/payment-methods', (req: Request, res: Response) => {
     try {
       const authUser = (req as any).authUser;
-      const { methodType, provider, providerId, label, identifierLast4, currency, expiry, cvv } = req.body || {};
+      const { methodType, provider, providerId, label, identifierLast4, currency, expiry, cvv, dialPrefix, bankRail } = req.body || {};
       if (cvv !== undefined && String(cvv).trim().length > 0) {
         return res.status(400).json({ error: 'Card security codes (CVV) must never be submitted or stored.' });
       }
@@ -1793,6 +2123,14 @@ export function createLoomaPayApp(options?: { autoPersist?: boolean }) {
       if (!provider || !label || !identifierLast4) {
         return res.status(400).json({ error: 'Provider, nickname, and account or phone details are required.' });
       }
+      const cleanDialPrefix =
+        typeof dialPrefix === 'string' && /^\+[0-9]{1,4}$/.test(dialPrefix.trim())
+          ? dialPrefix.trim()
+          : undefined;
+      const cleanBankRail =
+        typeof bankRail === 'string' && /^[A-Z0-9_]{2,16}$/.test(bankRail.trim().toUpperCase())
+          ? bankRail.trim().toUpperCase()
+          : undefined;
       const curr: CurrencyCode = isSupportedCurrency(currency) ? currency : 'GHS';
       const method = loomaPayPlatform.addPaymentMethod({
         methodType: resolvedMethodType,
@@ -1802,6 +2140,8 @@ export function createLoomaPayApp(options?: { autoPersist?: boolean }) {
         identifierLast4: String(identifierLast4),
         currency: curr,
         expiry: typeof expiry === 'string' ? expiry : undefined,
+        dialPrefix: cleanDialPrefix,
+        bankRail: cleanBankRail,
       });
       res.status(201).json({ method, snapshot: getSnapshotForRequest(req) });
     } catch (err: any) {
@@ -2083,11 +2423,41 @@ export function createLoomaPayApp(options?: { autoPersist?: boolean }) {
     }
   });
 
+  app.post('/v1/businesses/onboarding', (req: Request, res: Response) => {
+    if (!requireAccountType(req, res, 'BUSINESS')) return;
+    try {
+      const authUser = (req as any).authUser || loomaPayPlatform.getCurrentUser().user;
+      const { businessName, industry, annualRevenue, employeeCount, websiteUrl, socialLinks } = req.body || {};
+      const business = loomaPayPlatform.upsertBusinessOnboardingProfile({
+        userId: authUser.id,
+        onboarding: {
+          businessName,
+          industry,
+          annualRevenue,
+          employeeCount,
+          websiteUrl,
+          socialLinks,
+        },
+      });
+      res.json({
+        business,
+        snapshot: getSnapshotForRequest(req),
+      });
+    } catch (err: any) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
   app.post('/v1/businesses/:id/settings', (req: Request, res: Response) => {
     if (!requireAccountType(req, res, 'BUSINESS')) return;
     try {
       const {
         displayName,
+        industry,
+        annualRevenue,
+        employeeCount,
+        websiteUrl,
+        socialLinks,
         checkoutBrandName,
         paymentLinkBrandName,
         checkoutIcon,
@@ -2110,6 +2480,11 @@ export function createLoomaPayApp(options?: { autoPersist?: boolean }) {
       const business = loomaPayPlatform.updateBusinessSettings({
         businessId: String(req.params.id),
         displayName,
+        industry: typeof industry === 'string' ? industry : undefined,
+        annualRevenue: typeof annualRevenue === 'string' ? annualRevenue : undefined,
+        employeeCount: typeof employeeCount === 'string' ? employeeCount : undefined,
+        websiteUrl: websiteUrl === null || typeof websiteUrl === 'string' ? websiteUrl : undefined,
+        socialLinks: socialLinks !== undefined ? socialLinks : undefined,
         checkoutBrandName,
         paymentLinkBrandName,
         checkoutIcon,
@@ -2737,6 +3112,38 @@ export function createLoomaPayApp(options?: { autoPersist?: boolean }) {
 
   app.get('/v1/developer/checkout-forms/:id', handleGetDeveloperCheckoutSession);
   app.get('/v1/developer/checkout-sessions/:id', handleGetDeveloperCheckoutSession);
+
+  const handleDeleteDeveloperCheckoutSession = (req: Request, res: Response) => {
+    const bearer = extractBearerToken(req);
+    if (!bearer) {
+      return res.status(401).json({
+        error: 'Secret key required: pass Authorization: Bearer lp_sec_... to delete checkout sessions.',
+      });
+    }
+    const auth = loomaPayPlatform.authenticateThirdPartyApiKey(bearer, 'SECRET');
+    if (!auth) {
+      return res.status(401).json({ error: 'Invalid or revoked secret key.' });
+    }
+    try {
+      const deleted = loomaPayPlatform.deleteDeveloperCheckoutForm(
+        auth.businessId,
+        String(req.params.id || '')
+      );
+      if (!deleted) {
+        return res.status(404).json({ error: 'Checkout session not found for this merchant.' });
+      }
+      return res.json({
+        deleted: true,
+        sessionId: deleted.id,
+      });
+    } catch (err: any) {
+      const isProtected = typeof err?.message === 'string' && /cannot be deleted/i.test(err.message);
+      return res.status(isProtected ? 403 : 400).json({ error: err.message });
+    }
+  };
+
+  app.delete('/v1/developer/checkout-forms/:id', handleDeleteDeveloperCheckoutSession);
+  app.delete('/v1/developer/checkout-sessions/:id', handleDeleteDeveloperCheckoutSession);
 
   app.get('/v1/developer/checkout-sessions', (req: Request, res: Response) => {
     const bearer = extractBearerToken(req);
@@ -3383,6 +3790,45 @@ export function createLoomaPayApp(options?: { autoPersist?: boolean }) {
     }
   });
 
+  app.patch('/v1/developers/apps/:id', (req: Request, res: Response) => {
+    if (!requireAccountType(req, res, 'BUSINESS')) return;
+    try {
+      const { user } = loomaPayPlatform.getCurrentUser();
+      const activeBiz = loomaPayPlatform.getActiveBusiness(user.id);
+      if (!activeBiz) {
+        return res.status(404).json({ error: 'No active business found for this account.' });
+      }
+      const { name, description } = req.body || {};
+      const appRecord = loomaPayPlatform.updateBusinessIntegration({
+        businessId: activeBiz.id,
+        appId: String(req.params.id),
+        name: typeof name === 'string' ? name : undefined,
+        description: typeof description === 'string' ? description : undefined,
+      });
+      return res.json({ app: appRecord, snapshot: getSnapshotForRequest(req) });
+    } catch (err: any) {
+      return res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.delete('/v1/developers/apps/:id', (req: Request, res: Response) => {
+    if (!requireAccountType(req, res, 'BUSINESS')) return;
+    try {
+      const { user } = loomaPayPlatform.getCurrentUser();
+      const activeBiz = loomaPayPlatform.getActiveBusiness(user.id);
+      if (!activeBiz) {
+        return res.status(404).json({ error: 'No active business found for this account.' });
+      }
+      loomaPayPlatform.deleteBusinessIntegration({
+        businessId: activeBiz.id,
+        appId: String(req.params.id),
+      });
+      return res.json({ deleted: true, snapshot: getSnapshotForRequest(req) });
+    } catch (err: any) {
+      return res.status(400).json({ error: err.message });
+    }
+  });
+
   app.post('/v1/developers/api-keys/:id/revoke', (req: Request, res: Response) => {
     try {
       const key = loomaPayPlatform.revokeApiKey(String(req.params.id));
@@ -3520,6 +3966,37 @@ export function createLoomaPayApp(options?: { autoPersist?: boolean }) {
       policyCode: 'RULE_9_IMMUTABLE_POSTED_BALANCE',
       error:
         'SECURITY POLICY VIOLATION (Rule #9): Direct editing of posted financial balances is strictly prohibited. All balance changes must be posted via balanced double-entry journal entries or contra-reversals.',
+    });
+  });
+
+  // Ensure unmatched API endpoints always return JSON 404 (never HTML)
+  const apiPrefixes = ['/v1/', '/api/', '/payments/', '/oauth/', '/connect/'];
+  app.use((req: Request, res: Response, next) => {
+    const isApiPath =
+      apiPrefixes.some((prefix) => req.path.startsWith(prefix)) ||
+      req.path === '/v1' ||
+      req.path === '/api';
+    if (!isApiPath) {
+      return next();
+    }
+    return res.status(404).json({
+      error: `API endpoint not found: ${req.method} ${req.path}`,
+    });
+  });
+
+  // Global Express JSON error middleware so malformed payloads or runtime errors return JSON instead of HTML
+  app.use((err: any, req: Request, res: Response, next: express.NextFunction) => {
+    if (res.headersSent) {
+      return next(err);
+    }
+    const status =
+      typeof err?.status === 'number' && err.status >= 400 && err.status < 600
+        ? err.status
+        : typeof err?.statusCode === 'number' && err.statusCode >= 400 && err.statusCode < 600
+        ? err.statusCode
+        : 500;
+    return res.status(status).json({
+      error: err?.message || 'Unexpected API server error.',
     });
   });
 

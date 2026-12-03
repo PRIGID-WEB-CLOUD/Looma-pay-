@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   User,
   Building2,
@@ -7,9 +7,33 @@ import {
   EyeOff,
   Check,
   AlertCircle,
+  Plus,
+  Trash2,
+  Globe,
 } from 'lucide-react';
 import { AccountCategory, PlatformSnapshot } from '../types';
+import { CURRENCIES, CurrencyCode } from '../core/money';
+import {
+  BUSINESS_ANNUAL_REVENUE_OPTIONS,
+  BUSINESS_EMPLOYEE_COUNT_OPTIONS,
+  BUSINESS_INDUSTRY_OPTIONS,
+  BUSINESS_SOCIAL_PLATFORMS,
+  BusinessAnnualRevenueOption,
+  BusinessEmployeeCountOption,
+  BusinessIndustryOption,
+  BusinessSocialLink,
+  BusinessSocialPlatform,
+  validateBusinessOnboardingInput,
+} from '../core/businessOnboarding';
 import { apiFetch, setAuthToken } from '../utils/api';
+import {
+  ConnectCountrySummary,
+  ConnectPhoneResolution,
+  GLOBAL_BANK_REGION_OPTIONS,
+  resolveOnboardingCallingCode,
+  resolveOnboardingCurrencyForCountry,
+} from '../utils/connectDirectoryClient';
+import { LoomaBrandMark } from './LoomaBrandMark';
 
 interface AuthPageProps {
   initialMode?: 'signin' | 'signup';
@@ -32,16 +56,114 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   const [showLoginPassword, setShowLoginPassword] = useState(false);
 
   // Sign-up fields
+  const [connectCountries, setConnectCountries] = useState<ConnectCountrySummary[]>([]);
+  const [countriesLoading, setCountriesLoading] = useState(false);
+  const [countriesError, setCountriesError] = useState<string | null>(null);
+  const [signupCountry, setSignupCountry] = useState<string>('');
   const [fullName, setFullName] = useState('');
+  const [signupPhone, setSignupPhone] = useState('');
+  const [phoneResolution, setPhoneResolution] = useState<ConnectPhoneResolution | null>(null);
+  const [phoneResolveError, setPhoneResolveError] = useState<string | null>(null);
   const [businessName, setBusinessName] = useState('');
-  const [industry, setIndustry] = useState('Retail & Commerce');
+  const [industry, setIndustry] = useState<BusinessIndustryOption>('Retail & Commerce');
+  const [annualRevenue, setAnnualRevenue] = useState<BusinessAnnualRevenueOption | ''>('');
+  const [employeeCount, setEmployeeCount] = useState<BusinessEmployeeCountOption | ''>('');
+  const [websiteUrl, setWebsiteUrl] = useState('');
+  const [socialLinks, setSocialLinks] = useState<BusinessSocialLink[]>([
+    { platform: 'Instagram', url: '' },
+  ]);
   const [signupEmail, setSignupEmail] = useState('');
   const [signupPassword, setSignupPassword] = useState('');
   const [showSignupPassword, setShowSignupPassword] = useState(false);
-  const [defaultCurrency, setDefaultCurrency] = useState<'USD' | 'GHS' | 'EUR' | 'GBP'>('USD');
+  const [defaultCurrency, setDefaultCurrency] = useState<CurrencyCode>('GHS');
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (mode !== 'signup' || connectCountries.length > 0) return;
+    let cancelled = false;
+    setCountriesLoading(true);
+    setCountriesError(null);
+    fetch('/v1/connect/directory/countries')
+      .then(async (res) => {
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Unable to load country directory.');
+        if (cancelled) return;
+        const list: ConnectCountrySummary[] = Array.isArray(data.countries) ? data.countries : [];
+        setConnectCountries(list);
+        if (!signupCountry && list.length > 0) {
+          const initialCode = list[0].code;
+          setSignupCountry(initialCode);
+          setDefaultCurrency((prev) => resolveOnboardingCurrencyForCountry(initialCode, list, prev));
+        }
+      })
+      .catch((err: any) => {
+        if (!cancelled) {
+          setCountriesError(err?.message || 'Unable to load country directory.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setCountriesLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, connectCountries.length, signupCountry]);
+
+  const selectedSignupCountry = connectCountries.find((c) => c.code === signupCountry) || null;
+  const signupCallingCode = resolveOnboardingCallingCode(signupCountry, connectCountries);
+
+  useEffect(() => {
+    if (
+      mode !== 'signup' ||
+      !signupCountry ||
+      !selectedSignupCountry ||
+      !selectedSignupCountry.mobile_money_available
+    ) {
+      setPhoneResolution(null);
+      setPhoneResolveError(null);
+      return;
+    }
+
+    const digits = signupPhone.replace(/[^0-9]/g, '');
+    if (digits.length < 4) {
+      setPhoneResolution(null);
+      setPhoneResolveError(null);
+      return;
+    }
+
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      const qs = new URLSearchParams({
+        phone: signupPhone.trim(),
+        country: signupCountry,
+      });
+      fetch(`/v1/connect/directory/mobile-money/resolve?${qs.toString()}`)
+        .then(async (res) => {
+          const data = await res.json();
+          if (cancelled) return;
+          if (!res.ok) {
+            setPhoneResolution(null);
+            setPhoneResolveError(data.error || 'Phone number does not match selected country.');
+            return;
+          }
+          setPhoneResolveError(null);
+          setPhoneResolution(data);
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setPhoneResolution(null);
+            setPhoneResolveError(null);
+          }
+        });
+    }, 240);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [mode, signupCountry, selectedSignupCountry, signupPhone]);
 
   async function submitLogin(email: string, password: string) {
     setError(null);
@@ -79,14 +201,49 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     e.preventDefault();
     setError(null);
 
+    if (!signupCountry) {
+      setError('Please select your country.');
+      return;
+    }
     if (fullName.trim().length < 2) {
       setError('Please enter your full name.');
       return;
     }
-    if (accountType === 'BUSINESS' && businessName.trim().length < 2) {
-      setError('Please enter your business name to continue.');
+    if (!signupPhone.trim() || signupPhone.replace(/[^0-9]/g, '').length < 6) {
+      setError('Please enter a valid mobile phone number.');
       return;
     }
+    if (phoneResolveError) {
+      setError(phoneResolveError);
+      return;
+    }
+    let validatedBusinessPayload:
+      | {
+          businessName: string;
+          industry: BusinessIndustryOption;
+          annualRevenue: BusinessAnnualRevenueOption;
+          employeeCount: BusinessEmployeeCountOption;
+          websiteUrl?: string;
+          socialLinks: BusinessSocialLink[];
+        }
+      | undefined;
+
+    if (accountType === 'BUSINESS') {
+      try {
+        validatedBusinessPayload = validateBusinessOnboardingInput({
+          businessName,
+          industry,
+          annualRevenue,
+          employeeCount,
+          websiteUrl,
+          socialLinks,
+        });
+      } catch (validationErr: any) {
+        setError(validationErr?.message || 'Please complete your business account information.');
+        return;
+      }
+    }
+
     if (!signupEmail.trim().includes('@')) {
       setError('Please enter a valid email address.');
       return;
@@ -96,6 +253,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({
       return;
     }
 
+    const formattedPhone = phoneResolution?.normalized_phone
+      ? phoneResolution.normalized_phone
+      : signupPhone.trim().startsWith('+') || !signupCallingCode
+      ? signupPhone.trim()
+      : `${signupCallingCode}${signupPhone.trim().replace(/^0+/, '')}`;
+
     setSubmitting(true);
     try {
       setAuthToken(null);
@@ -104,12 +267,22 @@ export const AuthPage: React.FC<AuthPageProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           accountType,
+          countryCode: signupCountry,
           fullName: fullName.trim(),
+          phone: formattedPhone,
           email: signupEmail.trim(),
           password: signupPassword,
           defaultCurrency,
-          businessName: accountType === 'BUSINESS' ? businessName.trim() : undefined,
-          industry: accountType === 'BUSINESS' ? industry : undefined,
+          ...(accountType === 'BUSINESS' && validatedBusinessPayload
+            ? {
+                businessName: validatedBusinessPayload.businessName,
+                industry: validatedBusinessPayload.industry,
+                annualRevenue: validatedBusinessPayload.annualRevenue,
+                employeeCount: validatedBusinessPayload.employeeCount,
+                websiteUrl: validatedBusinessPayload.websiteUrl,
+                socialLinks: validatedBusinessPayload.socialLinks,
+              }
+            : {}),
         }),
       });
       const data = await res.json();
@@ -125,6 +298,26 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     }
   }
 
+  function addSocialLinkRow() {
+    const usedPlatforms = new Set(socialLinks.map((item) => item.platform));
+    const nextPlatform =
+      BUSINESS_SOCIAL_PLATFORMS.find((p) => !usedPlatforms.has(p)) || 'Facebook';
+    setSocialLinks((prev) => [...prev, { platform: nextPlatform, url: '' }]);
+  }
+
+  function updateSocialLinkRow(
+    index: number,
+    patch: Partial<{ platform: BusinessSocialPlatform; url: string }>
+  ) {
+    setSocialLinks((prev) =>
+      prev.map((row, idx) => (idx === index ? { ...row, ...patch } : row))
+    );
+  }
+
+  function removeSocialLinkRow(index: number) {
+    setSocialLinks((prev) => prev.filter((_, idx) => idx !== index));
+  }
+
   function switchMode(next: 'signin' | 'signup') {
     setMode(next);
     setError(null);
@@ -135,9 +328,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
       {/* Left Full-Height Brand & Platform Canvas */}
       <aside className="hidden lg:flex lg:col-span-5 bg-slate-950 text-white flex-col justify-between p-12 xl:p-16 border-r border-slate-900">
         <div>
-          <span className="text-lg font-bold tracking-tight text-white whitespace-nowrap">
-            Looma Pay
-          </span>
+          <LoomaBrandMark label="Looma Pay" size="lg" tone="light" />
         </div>
 
         <div className="space-y-10 max-w-md">
@@ -188,9 +379,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
       <div className="lg:col-span-7 flex flex-col min-h-screen bg-white">
         {/* Mobile Top Bar */}
         <header className="lg:hidden px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-white">
-          <span className="text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap">
-            Looma Pay
-          </span>
+          <LoomaBrandMark label="Looma Pay" size="md" tone="dark" />
           <span className="text-xs font-medium text-slate-500 whitespace-nowrap">
             Personal · Business
           </span>
@@ -426,61 +615,345 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
                   <div>
                     <label
-                      htmlFor="signup-name"
+                      htmlFor="signup-country"
                       className="block text-sm font-medium text-slate-700 mb-1.5"
                     >
-                      Full name
+                      Country / Jurisdiction
                     </label>
-                    <input
-                      id="signup-name"
-                      type="text"
-                      autoComplete="name"
+                    <select
+                      id="signup-country"
                       required
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      placeholder="Jordan Taylor"
-                      className="w-full px-4 py-3 min-h-[48px] text-[15px] bg-white border border-slate-300 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600"
-                    />
+                      value={signupCountry}
+                      disabled={countriesLoading && connectCountries.length === 0}
+                      onChange={(e) => {
+                        const nextCountry = e.target.value;
+                        setSignupCountry(nextCountry);
+                        setPhoneResolution(null);
+                        setPhoneResolveError(null);
+                        setDefaultCurrency((prev) =>
+                          resolveOnboardingCurrencyForCountry(nextCountry, connectCountries, prev)
+                        );
+                      }}
+                      className="w-full pl-4 pr-8 py-3 min-h-[48px] text-[15px] bg-white border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600 disabled:bg-slate-50"
+                    >
+                      {countriesLoading && connectCountries.length === 0 ? (
+                        <option value="">Loading countries...</option>
+                      ) : (
+                        <>
+                          <optgroup label={`Africa Directory (${connectCountries.length} Countries)`}>
+                            {connectCountries.map((c) => (
+                              <option key={c.code} value={c.code}>
+                                {c.name} ({c.currency})
+                              </option>
+                            ))}
+                          </optgroup>
+                          <optgroup label="Global Jurisdictions">
+                            {GLOBAL_BANK_REGION_OPTIONS.filter((o) => o.id !== 'GLOBAL_CUSTOM').map((o) => {
+                              const iso =
+                                o.id === 'GLOBAL_US' ? 'US' : o.id === 'GLOBAL_UK' ? 'GB' : 'EU';
+                              return (
+                                <option key={iso} value={iso}>
+                                  {o.label}
+                                </option>
+                              );
+                            })}
+                          </optgroup>
+                        </>
+                      )}
+                    </select>
+                    {countriesError && (
+                      <p className="text-xs text-red-600 mt-1">{countriesError}</p>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label
+                        htmlFor="signup-name"
+                        className="block text-sm font-medium text-slate-700 mb-1.5"
+                      >
+                        Full name
+                      </label>
+                      <input
+                        id="signup-name"
+                        type="text"
+                        autoComplete="name"
+                        required
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        placeholder="Your full legal name"
+                        className="w-full px-4 py-3 min-h-[48px] text-[15px] bg-white border border-slate-300 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="signup-phone"
+                        className="block text-sm font-medium text-slate-700 mb-1.5"
+                      >
+                        Mobile number
+                      </label>
+                      <div className="flex">
+                        {signupCallingCode && (
+                          <span className="inline-flex items-center px-3 text-xs font-mono font-semibold text-slate-700 bg-slate-100 border border-r-0 border-slate-300 rounded-l-xl">
+                            {signupCallingCode}
+                          </span>
+                        )}
+                        <input
+                          id="signup-phone"
+                          type="tel"
+                          autoComplete="tel"
+                          required
+                          value={signupPhone}
+                          onChange={(e) => setSignupPhone(e.target.value)}
+                          placeholder={
+                            signupCallingCode
+                              ? `Local or ${signupCallingCode} number`
+                              : 'Phone number with country code'
+                          }
+                          className={`w-full px-4 py-3 min-h-[48px] text-[15px] font-mono bg-white border border-slate-300 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600 ${
+                            signupCallingCode ? 'rounded-r-xl' : 'rounded-xl'
+                          }`}
+                        />
+                      </div>
+                      {phoneResolveError ? (
+                        <p data-testid="signup-phone-error" className="text-xs text-red-600 mt-1">
+                          {phoneResolveError}
+                        </p>
+                      ) : phoneResolution ? (
+                        <p
+                          data-testid="signup-phone-hint"
+                          className={`text-xs mt-1 ${
+                            phoneResolution.confidence === 'prefix_match'
+                              ? 'text-emerald-700'
+                              : 'text-slate-500'
+                          }`}
+                        >
+                          {phoneResolution.confidence === 'prefix_match' && phoneResolution.matches.length > 0
+                            ? `${phoneResolution.normalized_phone} · ${phoneResolution.matches.map((m) => m.name).join(' / ')}`
+                            : `${phoneResolution.country_name} (${phoneResolution.normalized_phone})`}
+                        </p>
+                      ) : null}
+                    </div>
                   </div>
 
                   {accountType === 'BUSINESS' && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label
-                          htmlFor="signup-business-name"
-                          className="block text-sm font-medium text-slate-700 mb-1.5"
-                        >
-                          Business name
-                        </label>
-                        <input
-                          id="signup-business-name"
-                          type="text"
-                          required
-                          value={businessName}
-                          onChange={(e) => setBusinessName(e.target.value)}
-                          placeholder="Northstar Studio LLC"
-                          className="w-full px-4 py-3 min-h-[48px] text-[15px] bg-white border border-slate-300 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600"
-                        />
+                    <div
+                      data-testid="business-onboarding-section"
+                      className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-4"
+                    >
+                      <div className="flex items-center justify-between border-b border-slate-200/80 pb-2.5">
+                        <div>
+                          <h3 className="text-sm font-semibold text-slate-900">
+                            Business Account Information
+                          </h3>
+                          <p className="text-xs text-slate-500 mt-0.5">
+                            Saved to your merchant business profile.
+                          </p>
+                        </div>
+                        <Building2 className="w-4 h-4 text-slate-400 shrink-0" />
                       </div>
-                      <div>
-                        <label
-                          htmlFor="signup-industry"
-                          className="block text-sm font-medium text-slate-700 mb-1.5"
-                        >
-                          Industry
-                        </label>
-                        <select
-                          id="signup-industry"
-                          value={industry}
-                          onChange={(e) => setIndustry(e.target.value)}
-                          className="w-full pl-4 pr-8 py-3 min-h-[48px] text-[15px] bg-white border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600"
-                        >
-                          <option value="Retail & Commerce">Retail &amp; Commerce</option>
-                          <option value="Software & SaaS">Software &amp; SaaS</option>
-                          <option value="Food & Hospitality">Food &amp; Hospitality</option>
-                          <option value="Professional Services">Professional Services</option>
-                          <option value="Logistics & Trade">Logistics &amp; Trade</option>
-                        </select>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label
+                            htmlFor="signup-business-name"
+                            className="block text-sm font-medium text-slate-700 mb-1.5"
+                          >
+                            Business Name <span className="text-red-500">*</span>
+                          </label>
+                          <input
+                            id="signup-business-name"
+                            data-testid="signup-business-name"
+                            type="text"
+                            required
+                            minLength={2}
+                            value={businessName}
+                            onChange={(e) => setBusinessName(e.target.value)}
+                            placeholder="Enter your business or company name"
+                            className="w-full px-4 py-3 min-h-[48px] text-[15px] bg-white border border-slate-300 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600"
+                          />
+                        </div>
+                        <div>
+                          <label
+                            htmlFor="signup-industry"
+                            className="block text-sm font-medium text-slate-700 mb-1.5"
+                          >
+                            Industry <span className="text-red-500">*</span>
+                          </label>
+                          <select
+                            id="signup-industry"
+                            data-testid="signup-industry"
+                            required
+                            value={industry}
+                            onChange={(e) => setIndustry(e.target.value as BusinessIndustryOption)}
+                            className="w-full pl-4 pr-8 py-3 min-h-[48px] text-[15px] bg-white border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600"
+                          >
+                            {BUSINESS_INDUSTRY_OPTIONS.map((opt) => (
+                              <option key={opt} value={opt}>
+                                {opt}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label
+                            htmlFor="signup-annual-revenue"
+                            className="block text-sm font-medium text-slate-700 mb-1"
+                          >
+                            Annual Business Revenue <span className="text-red-500">*</span>
+                          </label>
+                          <p className="text-xs text-slate-500 mb-1.5">
+                            How much does your business earn annually?
+                          </p>
+                          <select
+                            id="signup-annual-revenue"
+                            data-testid="signup-annual-revenue"
+                            required
+                            value={annualRevenue}
+                            onChange={(e) =>
+                              setAnnualRevenue(e.target.value as BusinessAnnualRevenueOption | '')
+                            }
+                            className="w-full pl-4 pr-8 py-3 min-h-[48px] text-[15px] bg-white border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600"
+                          >
+                            <option value="" disabled>
+                              Select annual revenue range
+                            </option>
+                            {BUSINESS_ANNUAL_REVENUE_OPTIONS.map((range) => (
+                              <option key={range} value={range}>
+                                {range}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor="signup-employee-count"
+                            className="block text-sm font-medium text-slate-700 mb-1"
+                          >
+                            Number of Employees <span className="text-red-500">*</span>
+                          </label>
+                          <p className="text-xs text-slate-500 mb-1.5">
+                            Current team size across your business
+                          </p>
+                          <select
+                            id="signup-employee-count"
+                            data-testid="signup-employee-count"
+                            required
+                            value={employeeCount}
+                            onChange={(e) =>
+                              setEmployeeCount(e.target.value as BusinessEmployeeCountOption | '')
+                            }
+                            className="w-full pl-4 pr-8 py-3 min-h-[48px] text-[15px] bg-white border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600"
+                          >
+                            <option value="" disabled>
+                              Select team size
+                            </option>
+                            {BUSINESS_EMPLOYEE_COUNT_OPTIONS.map((count) => (
+                              <option key={count} value={count}>
+                                {count}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+
+                      <div className="space-y-3 pt-1 border-t border-slate-200/80">
+                        <div>
+                          <label
+                            htmlFor="signup-website-url"
+                            className="block text-sm font-medium text-slate-700 mb-1.5"
+                          >
+                            Website URL <span className="text-xs font-normal text-slate-400">(optional)</span>
+                          </label>
+                          <div className="relative">
+                            <Globe className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                            <input
+                              id="signup-website-url"
+                              data-testid="signup-website-url"
+                              type="url"
+                              value={websiteUrl}
+                              onChange={(e) => setWebsiteUrl(e.target.value)}
+                              placeholder="https://yourbusiness.com"
+                              className="w-full pl-10 pr-4 py-2.5 min-h-[44px] text-sm bg-white border border-slate-300 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between">
+                            <label className="block text-sm font-medium text-slate-700">
+                              Social Media Links{' '}
+                              <span className="text-xs font-normal text-slate-400">(optional)</span>
+                            </label>
+                            <button
+                              type="button"
+                              data-testid="add-social-link-btn"
+                              onClick={addSocialLinkRow}
+                              className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                              Add social link
+                            </button>
+                          </div>
+
+                          {socialLinks.length > 0 && (
+                            <div className="space-y-2">
+                              {socialLinks.map((row, idx) => (
+                                <div
+                                  key={idx}
+                                  data-testid={`social-link-row-${idx}`}
+                                  className="flex flex-col sm:flex-row gap-2"
+                                >
+                                  <select
+                                    aria-label={`Social media platform ${idx + 1}`}
+                                    data-testid={`social-link-platform-${idx}`}
+                                    value={row.platform}
+                                    onChange={(e) =>
+                                      updateSocialLinkRow(idx, {
+                                        platform: e.target.value as BusinessSocialPlatform,
+                                      })
+                                    }
+                                    className="sm:w-36 px-3 py-2.5 min-h-[42px] text-sm bg-white border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600"
+                                  >
+                                    {BUSINESS_SOCIAL_PLATFORMS.map((plat) => (
+                                      <option key={plat} value={plat}>
+                                        {plat}
+                                      </option>
+                                    ))}
+                                  </select>
+                                  <div className="flex-1 flex gap-2">
+                                    <input
+                                      type="url"
+                                      aria-label={`${row.platform} profile URL`}
+                                      data-testid={`social-link-url-${idx}`}
+                                      value={row.url}
+                                      onChange={(e) =>
+                                        updateSocialLinkRow(idx, { url: e.target.value })
+                                      }
+                                      placeholder={`https://${row.platform.toLowerCase()}.com/yourbusiness`}
+                                      className="flex-1 px-3.5 py-2.5 min-h-[42px] text-sm bg-white border border-slate-300 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600"
+                                    />
+                                    {socialLinks.length > 1 && (
+                                      <button
+                                        type="button"
+                                        aria-label={`Remove social link ${idx + 1}`}
+                                        data-testid={`remove-social-link-${idx}`}
+                                        onClick={() => removeSocialLinkRow(idx)}
+                                        className="px-2.5 min-h-[42px] inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-400 hover:text-red-600 hover:border-red-200"
+                                      >
+                                        <Trash2 className="w-4 h-4" />
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
                       </div>
                     </div>
                   )}
@@ -500,7 +973,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                         required
                         value={signupEmail}
                         onChange={(e) => setSignupEmail(e.target.value)}
-                        placeholder="jordan@company.com"
+                        placeholder="you@domain.com"
                         className="w-full px-4 py-3 min-h-[48px] text-[15px] bg-white border border-slate-300 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600"
                       />
                     </div>
@@ -509,20 +982,19 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                         htmlFor="signup-currency"
                         className="block text-sm font-medium text-slate-700 mb-1.5"
                       >
-                        Currency
+                        Primary currency
                       </label>
                       <select
                         id="signup-currency"
                         value={defaultCurrency}
-                        onChange={(e) =>
-                          setDefaultCurrency(e.target.value as 'USD' | 'GHS' | 'EUR' | 'GBP')
-                        }
+                        onChange={(e) => setDefaultCurrency(e.target.value as CurrencyCode)}
                         className="w-full pl-4 pr-8 py-3 min-h-[48px] text-[15px] bg-white border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600"
                       >
-                        <option value="USD">USD ($)</option>
-                        <option value="GHS">GHS (GH₵)</option>
-                        <option value="EUR">EUR (€)</option>
-                        <option value="GBP">GBP (£)</option>
+                        {Object.values(CURRENCIES).map((cur) => (
+                          <option key={cur.code} value={cur.code}>
+                            {cur.code} ({cur.symbol})
+                          </option>
+                        ))}
                       </select>
                     </div>
                   </div>

@@ -35,6 +35,12 @@ function applyWorkerEnv(env: LoomaPayWorkerEnv): void {
   if (env.PUBLIC_APP_URL) process.env.PUBLIC_APP_URL = env.PUBLIC_APP_URL;
   if (env.SESSION_SIGNING_SECRET) process.env.SESSION_SIGNING_SECRET = env.SESSION_SIGNING_SECRET;
   if (env.WEBHOOK_SIGNING_SECRET) process.env.WEBHOOK_SIGNING_SECRET = env.WEBHOOK_SIGNING_SECRET;
+  if (env.BRANDFETCH_CLIENT_ID) process.env.BRANDFETCH_CLIENT_ID = env.BRANDFETCH_CLIENT_ID;
+  for (const [key, val] of Object.entries(env as unknown as Record<string, unknown>)) {
+    if (key.startsWith('LOOMA_CONNECT_') && typeof val === 'string' && val.trim()) {
+      process.env[key] = val.trim();
+    }
+  }
 }
 
 async function ensureWorkerPersistence(env: LoomaPayWorkerEnv): Promise<void> {

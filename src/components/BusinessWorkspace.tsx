@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { PlatformSnapshot } from '../types';
-import { apiFetch } from '../utils/api';
+import { apiFetch, readApiJson } from '../utils/api';
 import { buildAppDomainUrl, extractAppPayPath, formatDisplayDomainUrl } from '../utils/url';
 import { detectPreviewDevice } from '../utils/devicePreview';
 import {
@@ -60,7 +60,27 @@ import {
   BusinessSettlementMethodType,
   filterBusinessSettlementMethods,
 } from '../utils/businessSettlementMethods';
-import { CurrencyCode } from '../core/money';
+import { CurrencyCode, isSupportedCurrency } from '../core/money';
+import {
+  BUSINESS_ANNUAL_REVENUE_OPTIONS,
+  BUSINESS_EMPLOYEE_COUNT_OPTIONS,
+  BUSINESS_INDUSTRY_OPTIONS,
+  BUSINESS_SOCIAL_PLATFORMS,
+  BusinessSocialLink,
+  BusinessSocialPlatform,
+} from '../core/businessOnboarding';
+import {
+  buildBusinessPayoutPayloadDetails,
+  ConnectBankRecord,
+  ConnectCountrySummary,
+  ConnectMobileMoneyProvider,
+  ConnectPhoneResolution,
+  GLOBAL_BANK_REGION_OPTIONS,
+  isGlobalBankRegion,
+  resolveInitialBusinessPayoutCountry,
+  resolveInitialSettlementRegion,
+  resolveSettlementCurrencyForDirectoryCountry,
+} from '../utils/connectDirectoryClient';
 
 interface BusinessWorkspaceProps {
   snapshot: PlatformSnapshot;
@@ -141,6 +161,9 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
 
   // Settlement Methods state (Bank Accounts & Mobile Money only)
   const [pmType, setPmType] = useState<BusinessSettlementMethodType>('BANK_ACCOUNT');
+  const [pmRegion, setPmRegion] = useState<string>(() =>
+    resolveInitialSettlementRegion(business?.countryCode)
+  );
   const [pmProviderId, setPmProviderId] = useState<string>('bank_ecobank_gh');
   const [pmCustomProvider, setPmCustomProvider] = useState<string>('');
   const [pmHolderName, setPmHolderName] = useState<string>(business?.displayName || '');
@@ -148,55 +171,314 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
   const [pmRoutingOrCode, setPmRoutingOrCode] = useState<string>('');
   const [pmBankAccountKind, setPmBankAccountKind] = useState<'Checking' | 'Savings'>('Checking');
   const [pmLabel, setPmLabel] = useState<string>('');
-  const [pmCurrency, setPmCurrency] = useState<CurrencyCode>('GHS');
+  const [pmCurrency, setPmCurrency] = useState<CurrencyCode>(() =>
+    resolveSettlementCurrencyForDirectoryCountry(business?.defaultCurrency, 'GHS')
+  );
   const [editingPmId, setEditingPmId] = useState<string | null>(null);
   const [editPmLabel, setEditPmLabel] = useState<string>('');
   const [editPmProvider, setEditPmProvider] = useState<string>('');
+
+  // Dynamic Connect Directory state (54 African countries + banks + mobile money)
+  const [connectCountries, setConnectCountries] = useState<ConnectCountrySummary[]>([]);
+  const [connectCountriesLoading, setConnectCountriesLoading] = useState<boolean>(false);
+  const [connectCountriesError, setConnectCountriesError] = useState<string | null>(null);
+  const [connectBanks, setConnectBanks] = useState<ConnectBankRecord[]>([]);
+  const [connectMomoProviders, setConnectMomoProviders] = useState<ConnectMobileMoneyProvider[]>([]);
+  const [connectProvidersLoading, setConnectProvidersLoading] = useState<boolean>(false);
+  const [connectProvidersError, setConnectProvidersError] = useState<string | null>(null);
+  const [connectPhoneResolution, setConnectPhoneResolution] = useState<ConnectPhoneResolution | null>(null);
 
   useEffect(() => {
     setPmHolderName((prev) => (prev.trim() ? prev : business?.displayName || ''));
   }, [business?.displayName]);
 
+  useEffect(() => {
+    if (
+      (subRoute !== '/business/payment-methods' && subRoute !== '/business/payouts') ||
+      connectCountries.length > 0
+    ) {
+      return;
+    }
+    let cancelled = false;
+    setConnectCountriesLoading(true);
+    setConnectCountriesError(null);
+    fetch('/v1/connect/directory/countries')
+      .then(async (res) => {
+        const data = await readApiJson(res);
+        if (!res.ok) throw new Error(data.error || 'Unable to load country directory.');
+        if (!cancelled && Array.isArray(data.countries)) {
+          setConnectCountries(data.countries);
+        }
+      })
+      .catch((err: any) => {
+        if (!cancelled) {
+          setConnectCountriesError(err?.message || 'Unable to load country directory.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setConnectCountriesLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [subRoute, connectCountries.length]);
+
+  useEffect(() => {
+    if (subRoute !== '/business/payment-methods' || isGlobalBankRegion(pmRegion)) {
+      setConnectBanks([]);
+      setConnectMomoProviders([]);
+      setConnectProvidersError(null);
+      return;
+    }
+
+    let cancelled = false;
+    setConnectProvidersLoading(true);
+    setConnectProvidersError(null);
+
+    const endpoint =
+      pmType === 'BANK_ACCOUNT'
+        ? `/v1/connect/directory/countries/${encodeURIComponent(pmRegion)}/banks`
+        : `/v1/connect/directory/countries/${encodeURIComponent(pmRegion)}/mobile-money`;
+
+    fetch(endpoint)
+      .then(async (res) => {
+        const data = await readApiJson(res);
+        if (!res.ok) throw new Error(data.error || 'Unable to load directory providers.');
+        if (cancelled) return;
+        if (pmType === 'BANK_ACCOUNT') {
+          const banks: ConnectBankRecord[] = Array.isArray(data.banks) ? data.banks : [];
+          setConnectBanks(banks);
+          setConnectMomoProviders([]);
+          setPmProviderId((prev) =>
+            banks.some((b) => b.slug === prev) || prev === 'bank_custom'
+              ? prev
+              : banks[0]?.slug || 'bank_custom'
+          );
+        } else {
+          const providers: ConnectMobileMoneyProvider[] = Array.isArray(data.providers)
+            ? data.providers
+            : [];
+          setConnectMomoProviders(providers);
+          setConnectBanks([]);
+          setPmProviderId((prev) =>
+            providers.some((p) => p.id === prev) ? prev : providers[0]?.id || ''
+          );
+        }
+      })
+      .catch((err: any) => {
+        if (!cancelled) {
+          setConnectBanks([]);
+          setConnectMomoProviders([]);
+          setConnectProvidersError(err?.message || 'Unable to load directory providers.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setConnectProvidersLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [subRoute, pmRegion, pmType]);
+
+  useEffect(() => {
+    if (
+      subRoute !== '/business/payment-methods' ||
+      pmType !== 'MOBILE_MONEY' ||
+      isGlobalBankRegion(pmRegion)
+    ) {
+      setConnectPhoneResolution(null);
+      return;
+    }
+
+    const digits = pmAccountOrCardInput.replace(/[^0-9]/g, '');
+    if (digits.length < 4) {
+      setConnectPhoneResolution(null);
+      return;
+    }
+
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      const qs = new URLSearchParams({
+        phone: pmAccountOrCardInput.trim(),
+        country: pmRegion,
+      });
+      fetch(`/v1/connect/directory/mobile-money/resolve?${qs.toString()}`)
+        .then(async (res) => {
+          const data = await readApiJson(res);
+          if (!res.ok || cancelled) {
+            if (!cancelled) setConnectPhoneResolution(null);
+            return;
+          }
+          setConnectPhoneResolution(data);
+        })
+        .catch(() => {
+          if (!cancelled) setConnectPhoneResolution(null);
+        });
+    }, 220);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [subRoute, pmType, pmRegion, pmAccountOrCardInput]);
+
   const settlementPaymentMethods = filterBusinessSettlementMethods(snapshot.paymentMethods);
-  const availablePmProviders = getProvidersForType(pmType);
-  const selectedPmProvider =
-    findPaymentProvider(pmProviderId, pmType) || availablePmProviders[0];
-  const effectivePmProviderName =
-    selectedPmProvider.id === 'bank_custom'
-      ? pmCustomProvider.trim() || 'Other Bank'
-      : selectedPmProvider.name;
+  const isGlobalRegion = isGlobalBankRegion(pmRegion);
+  const selectedGlobalOption = GLOBAL_BANK_REGION_OPTIONS.find((g) => g.id === pmRegion);
+  const selectedConnectCountry = !isGlobalRegion
+    ? connectCountries.find((c) => c.code === pmRegion) || null
+    : null;
+
+  const globalRailProviders = getProvidersForType('BANK_ACCOUNT').filter((p) =>
+    selectedGlobalOption ? p.bankRail === selectedGlobalOption.bankRail : true
+  );
+  const selectedGlobalProvider =
+    findPaymentProvider(pmProviderId, pmType) || globalRailProviders[0] || getProvidersForType(pmType)[0];
+
+  const selectedDirectoryBank =
+    !isGlobalRegion && pmType === 'BANK_ACCOUNT'
+      ? connectBanks.find((b) => b.slug === pmProviderId) || null
+      : null;
+  const selectedDirectoryMomo =
+    !isGlobalRegion && pmType === 'MOBILE_MONEY'
+      ? connectMomoProviders.find((p) => p.id === pmProviderId) || null
+      : null;
+
+  const isUsingCustomBank =
+    pmType === 'BANK_ACCOUNT' &&
+    (pmProviderId === 'bank_custom' || (isGlobalRegion && selectedGlobalProvider?.id === 'bank_custom'));
+
+  const effectivePmProviderId = isGlobalRegion
+    ? selectedGlobalProvider.id
+    : pmType === 'BANK_ACCOUNT'
+    ? isUsingCustomBank
+      ? 'bank_custom'
+      : selectedDirectoryBank?.slug || pmProviderId || 'bank_custom'
+    : selectedDirectoryMomo?.id || pmProviderId;
+
+  const effectivePmProviderName = isUsingCustomBank
+    ? pmCustomProvider.trim() || 'Other Bank'
+    : isGlobalRegion
+    ? selectedGlobalProvider.name
+    : pmType === 'BANK_ACCOUNT'
+    ? selectedDirectoryBank?.name || 'Selected Bank'
+    : selectedDirectoryMomo?.name || 'Mobile Money';
+
+  const effectiveDialPrefix =
+    pmType === 'MOBILE_MONEY'
+      ? selectedConnectCountry?.calling_code ||
+        selectedGlobalProvider?.dialPrefix ||
+        '+233'
+      : undefined;
+
+  const effectiveDefaultNickname = isGlobalRegion
+    ? selectedGlobalProvider.defaultNickname
+    : pmType === 'BANK_ACCOUNT'
+    ? isUsingCustomBank
+      ? 'Linked Bank Account'
+      : `${selectedDirectoryBank?.short_name || effectivePmProviderName} Settlement`
+    : `${selectedDirectoryMomo?.name || effectivePmProviderName} Wallet`;
+
+  const supportedSettlementCurrencies: CurrencyCode[] = isGlobalRegion
+    ? selectedGlobalProvider.supportedCurrencies
+    : ['GHS', 'USD', 'EUR', 'GBP', 'NGN', 'KES'];
+
   const previewLast4 = extractLast4Digits(pmAccountOrCardInput) || '0000';
   const previewMaskedIdentifier = formatMaskedPaymentIdentifier({
     methodType: pmType,
     provider: effectivePmProviderName,
-    providerId: selectedPmProvider.id,
+    providerId: effectivePmProviderId,
     identifierLast4: previewLast4,
     currency: pmCurrency,
+    dialPrefix: effectiveDialPrefix,
+    bankRail:
+      pmType === 'BANK_ACCOUNT'
+        ? isGlobalRegion
+          ? selectedGlobalProvider.bankRail
+          : pmRegion
+        : undefined,
   });
 
   function handleSelectPmType(nextType: BusinessSettlementMethodType) {
-    const nextProviders = getProvidersForType(nextType);
-    const first = nextProviders[0];
     setPmType(nextType);
-    setPmProviderId(first.id);
-    setPmCurrency(first.defaultCurrency);
     setPmCustomProvider('');
     setPmAccountOrCardInput('');
     setPmRoutingOrCode('');
     setPmLabel('');
+    setConnectPhoneResolution(null);
     setFeedback(null);
+
+    if (nextType === 'MOBILE_MONEY' && isGlobalBankRegion(pmRegion)) {
+      const fallbackAfricanCountry =
+        connectCountries.find((c) => c.code === (business?.countryCode || '').toUpperCase())?.code ||
+        connectCountries.find((c) => c.mobile_money_available)?.code ||
+        'GH';
+      setPmRegion(fallbackAfricanCountry);
+      const matched = connectCountries.find((c) => c.code === fallbackAfricanCountry);
+      setPmCurrency(
+        resolveSettlementCurrencyForDirectoryCountry(
+          matched?.currency,
+          isSupportedCurrency(business?.defaultCurrency || '') ? (business?.defaultCurrency as CurrencyCode) : 'GHS'
+        )
+      );
+      return;
+    }
+
+    if (isGlobalBankRegion(pmRegion)) {
+      const targetRail = GLOBAL_BANK_REGION_OPTIONS.find((g) => g.id === pmRegion)?.bankRail;
+      const first =
+        getProvidersForType(nextType).find((p) => !targetRail || p.bankRail === targetRail) ||
+        getProvidersForType(nextType)[0];
+      if (first) {
+        setPmProviderId(first.id);
+        setPmCurrency(first.defaultCurrency);
+      }
+    }
+  }
+
+  function handleSelectPmRegion(nextRegion: string) {
+    setPmRegion(nextRegion);
+    setPmCustomProvider('');
+    setPmAccountOrCardInput('');
+    setPmRoutingOrCode('');
+    setPmLabel('');
+    setConnectPhoneResolution(null);
+    setFeedback(null);
+
+    if (isGlobalBankRegion(nextRegion)) {
+      if (pmType !== 'BANK_ACCOUNT') {
+        setPmType('BANK_ACCOUNT');
+      }
+      const targetRail = GLOBAL_BANK_REGION_OPTIONS.find((g) => g.id === nextRegion)?.bankRail;
+      const first = getProvidersForType('BANK_ACCOUNT').find((p) => p.bankRail === targetRail);
+      if (first) {
+        setPmProviderId(first.id);
+        setPmCurrency(first.defaultCurrency);
+      }
+    } else {
+      const matchedCountry = connectCountries.find((c) => c.code === nextRegion);
+      const fallbackCurr = isSupportedCurrency(business?.defaultCurrency || '')
+        ? (business?.defaultCurrency as CurrencyCode)
+        : 'USD';
+      setPmCurrency(resolveSettlementCurrencyForDirectoryCountry(matchedCountry?.currency, fallbackCurr));
+      setPmProviderId('');
+    }
   }
 
   function handleSelectPmProvider(nextProviderId: string) {
-    const nextProvider = findPaymentProvider(nextProviderId, pmType);
     setPmProviderId(nextProviderId);
-    if (nextProvider) {
-      setPmCurrency(nextProvider.defaultCurrency);
+    if (isGlobalRegion) {
+      const nextProvider = findPaymentProvider(nextProviderId, pmType);
+      if (nextProvider) {
+        setPmCurrency(nextProvider.defaultCurrency);
+      }
     }
     setPmCustomProvider('');
     setPmAccountOrCardInput('');
     setPmRoutingOrCode('');
     setPmLabel('');
+    setConnectPhoneResolution(null);
     setFeedback(null);
   }
 
@@ -204,21 +486,25 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
     e.preventDefault();
     setFeedback(null);
 
-    if (selectedPmProvider.id === 'bank_custom' && pmCustomProvider.trim().length < 2) {
+    if (isUsingCustomBank && pmCustomProvider.trim().length < 2) {
       setFeedback({ type: 'error', message: 'Enter your bank name.' });
+      return;
+    }
+    if (!isGlobalRegion && pmType === 'MOBILE_MONEY' && !selectedDirectoryMomo) {
+      setFeedback({ type: 'error', message: 'Select a mobile money provider for this country.' });
       return;
     }
     if (!pmHolderName.trim()) {
       setFeedback({ type: 'error', message: 'Enter the account holder name.' });
       return;
     }
-    if (pmType === 'BANK_ACCOUNT' && selectedPmProvider.codeRequired) {
+    if (isGlobalRegion && pmType === 'BANK_ACCOUNT' && selectedGlobalProvider.codeRequired) {
       const codeDigits = pmRoutingOrCode.replace(/\D/g, '');
-      if (selectedPmProvider.bankRail === 'US_ACH' && codeDigits.length !== 9) {
+      if (selectedGlobalProvider.bankRail === 'US_ACH' && codeDigits.length !== 9) {
         setFeedback({ type: 'error', message: 'Enter a valid 9-digit US ABA routing number.' });
         return;
       }
-      if (selectedPmProvider.bankRail === 'UK_FPS' && codeDigits.length !== 6) {
+      if (selectedGlobalProvider.bankRail === 'UK_FPS' && codeDigits.length !== 6) {
         setFeedback({ type: 'error', message: 'Enter a valid 6-digit UK sort code.' });
         return;
       }
@@ -230,11 +516,11 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
     }
 
     const fallbackLabel =
-      pmType === 'BANK_ACCOUNT' && selectedPmProvider.bankRail === 'US_ACH'
+      pmType === 'BANK_ACCOUNT' && isGlobalRegion && selectedGlobalProvider.bankRail === 'US_ACH'
         ? `${effectivePmProviderName.replace(/\s*\(ACH\)$/i, '')} ${pmBankAccountKind}`
-        : selectedPmProvider.id === 'bank_custom'
+        : isUsingCustomBank
         ? `${effectivePmProviderName} Account`
-        : selectedPmProvider.defaultNickname;
+        : effectiveDefaultNickname;
     const effectiveLabel = pmLabel.trim() || fallbackLabel;
 
     setSubmitting(true);
@@ -245,19 +531,27 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
         body: JSON.stringify({
           methodType: pmType,
           provider: effectivePmProviderName,
-          providerId: selectedPmProvider.id,
+          providerId: effectivePmProviderId,
           label: effectiveLabel,
           identifierLast4: cleanLast4,
           currency: pmCurrency,
+          dialPrefix: effectiveDialPrefix,
+          bankRail:
+            pmType === 'BANK_ACCOUNT'
+              ? isGlobalRegion
+                ? selectedGlobalProvider.bankRail
+                : pmRegion
+              : undefined,
         }),
       });
-      const data = await res.json();
+      const data = await readApiJson(res);
       if (!res.ok) throw new Error(data.error || 'Could not link settlement method.');
       onRefreshSnapshot(data.snapshot);
       setPmLabel('');
       setPmAccountOrCardInput('');
       setPmRoutingOrCode('');
       setPmCustomProvider('');
+      setConnectPhoneResolution(null);
       setFeedback({
         type: 'success',
         message: `Added ${data.method.label} (${data.method.maskedIdentifier}).`,
@@ -282,7 +576,7 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ label: editPmLabel.trim(), provider: editPmProvider.trim() }),
       });
-      const data = await res.json();
+      const data = await readApiJson(res);
       if (!res.ok) throw new Error(data.error || 'Could not update payment method.');
       onRefreshSnapshot(data.snapshot);
       setEditingPmId(null);
@@ -296,7 +590,7 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
 
   async function handleSetDefaultMethod(id: string) {
     const res = await apiFetch(`/v1/payment-methods/${id}/default`, { method: 'POST' });
-    const data = await res.json();
+    const data = await readApiJson(res);
     if (res.ok) {
       onRefreshSnapshot(data.snapshot);
       setFeedback({ type: 'success', message: 'Default settlement destination updated.' });
@@ -305,7 +599,7 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
 
   async function handleDeleteMethod(id: string) {
     const res = await apiFetch(`/v1/payment-methods/${id}`, { method: 'DELETE' });
-    const data = await res.json();
+    const data = await readApiJson(res);
     if (res.ok) {
       onRefreshSnapshot(data.snapshot);
       setConfirmDeleteId(null);
@@ -340,11 +634,213 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
   const [editLinkAmount, setEditLinkAmount] = useState('');
   const [editLinkCustomBrand, setEditLinkCustomBrand] = useState('');
 
-  // Payout state
+  // Payout state (Connect Bank Account & Mobile Money discovery)
+  const [payoutSourceAccountId, setPayoutSourceAccountId] = useState(primaryMerchantAcc?.id || '');
+  const [payoutDestType, setPayoutDestType] = useState<'BANK_ACCOUNT' | 'MOBILE_MONEY'>('BANK_ACCOUNT');
+  const [payoutCountryCode, setPayoutCountryCode] = useState<string>('');
+  const [payoutBanks, setPayoutBanks] = useState<ConnectBankRecord[]>([]);
+  const [payoutBankSlug, setPayoutBankSlug] = useState<string>('');
+  const [payoutMomoProviders, setPayoutMomoProviders] = useState<ConnectMobileMoneyProvider[]>([]);
+  const [payoutMomoProviderId, setPayoutMomoProviderId] = useState<string>('');
+  const [payoutProvidersLoading, setPayoutProvidersLoading] = useState<boolean>(false);
+  const [payoutProvidersError, setPayoutProvidersError] = useState<string | null>(null);
+  const [payoutBankCode, setPayoutBankCode] = useState<string>('');
+  const [payoutMomoResolution, setPayoutMomoResolution] = useState<ConnectPhoneResolution | null>(null);
+  const [payoutMomoResolveError, setPayoutMomoResolveError] = useState<string | null>(null);
   const [payoutAmount, setPayoutAmount] = useState('');
   const [payoutDestName, setPayoutDestName] = useState(business?.displayName || '');
-  const [payoutProvider, setPayoutProvider] = useState(business?.payoutDestinationBank || '');
-  const [payoutMaskedAcc, setPayoutMaskedAcc] = useState(business?.payoutDestinationAccountMasked || '');
+  const [payoutProvider, setPayoutProvider] = useState('');
+  const [payoutMaskedAcc, setPayoutMaskedAcc] = useState('');
+
+  useEffect(() => {
+    if (
+      businessAccounts.length > 0 &&
+      !businessAccounts.some((acc) => acc.id === payoutSourceAccountId)
+    ) {
+      setPayoutSourceAccountId(businessAccounts[0].id);
+    }
+  }, [businessAccounts, payoutSourceAccountId]);
+
+  const activePayoutSourceAccount =
+    businessAccounts.find((acc) => acc.id === payoutSourceAccountId) || primaryMerchantAcc;
+
+  useEffect(() => {
+    if (subRoute !== '/business/payouts' || connectCountries.length === 0) return;
+    if (
+      payoutDestType === 'MOBILE_MONEY' &&
+      (!payoutCountryCode ||
+        payoutCountryCode === 'INTL' ||
+        !connectCountries.some((c) => c.code === payoutCountryCode && c.mobile_money_available))
+    ) {
+      const next = resolveInitialBusinessPayoutCountry(
+        connectCountries,
+        'MOBILE_MONEY',
+        business?.countryCode,
+        activePayoutSourceAccount?.currency
+      );
+      if (next) setPayoutCountryCode(next);
+      return;
+    }
+    if (
+      payoutDestType === 'BANK_ACCOUNT' &&
+      (!payoutCountryCode ||
+        (payoutCountryCode !== 'INTL' &&
+          !connectCountries.some((c) => c.code === payoutCountryCode && c.banks_available)))
+    ) {
+      const next = resolveInitialBusinessPayoutCountry(
+        connectCountries,
+        'BANK_ACCOUNT',
+        business?.countryCode,
+        activePayoutSourceAccount?.currency
+      );
+      if (next) setPayoutCountryCode(next);
+    }
+  }, [
+    subRoute,
+    connectCountries,
+    payoutDestType,
+    payoutCountryCode,
+    business?.countryCode,
+    activePayoutSourceAccount?.currency,
+  ]);
+
+  useEffect(() => {
+    if (subRoute !== '/business/payouts' || !payoutCountryCode || payoutCountryCode === 'INTL') {
+      setPayoutBanks([]);
+      setPayoutMomoProviders([]);
+      setPayoutProvidersError(null);
+      if (payoutCountryCode === 'INTL') {
+        setPayoutBankSlug('INTL');
+      }
+      return;
+    }
+
+    let cancelled = false;
+    setPayoutProvidersLoading(true);
+    setPayoutProvidersError(null);
+
+    const endpoint =
+      payoutDestType === 'BANK_ACCOUNT'
+        ? `/v1/connect/directory/countries/${encodeURIComponent(payoutCountryCode)}/banks`
+        : `/v1/connect/directory/countries/${encodeURIComponent(payoutCountryCode)}/mobile-money`;
+
+    fetch(endpoint)
+      .then(async (res) => {
+        const data = await readApiJson(res);
+        if (!res.ok) throw new Error(data.error || 'Unable to load payout directory providers.');
+        if (cancelled) return;
+        if (payoutDestType === 'BANK_ACCOUNT') {
+          const banks: ConnectBankRecord[] = Array.isArray(data.banks) ? data.banks : [];
+          setPayoutBanks(banks);
+          setPayoutMomoProviders([]);
+          if (banks.length > 0) {
+            const firstBank = banks[0];
+            setPayoutBankSlug(firstBank.slug);
+            setPayoutProvider(firstBank.name);
+            setPayoutBankCode(firstBank.code || '');
+          } else {
+            setPayoutBankSlug('OTHER');
+            setPayoutProvider('');
+            setPayoutBankCode('');
+          }
+        } else {
+          const providers: ConnectMobileMoneyProvider[] = Array.isArray(data.providers)
+            ? data.providers
+            : [];
+          setPayoutMomoProviders(providers);
+          setPayoutBanks([]);
+          if (providers.length > 0) {
+            setPayoutMomoProviderId(providers[0].id);
+            setPayoutProvider(providers[0].name);
+          } else {
+            setPayoutMomoProviderId('');
+            setPayoutProvider('');
+          }
+        }
+      })
+      .catch((err: any) => {
+        if (!cancelled) {
+          setPayoutBanks([]);
+          setPayoutMomoProviders([]);
+          setPayoutProvidersError(err?.message || 'Unable to load payout directory providers.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setPayoutProvidersLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [subRoute, payoutCountryCode, payoutDestType]);
+
+  useEffect(() => {
+    if (
+      subRoute !== '/business/payouts' ||
+      payoutDestType !== 'MOBILE_MONEY' ||
+      !payoutCountryCode ||
+      payoutCountryCode === 'INTL'
+    ) {
+      setPayoutMomoResolution(null);
+      setPayoutMomoResolveError(null);
+      return;
+    }
+
+    const digits = payoutMaskedAcc.replace(/[^0-9]/g, '');
+    if (digits.length < 4) {
+      setPayoutMomoResolution(null);
+      setPayoutMomoResolveError(null);
+      return;
+    }
+
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      const qs = new URLSearchParams({
+        phone: payoutMaskedAcc.trim(),
+        country: payoutCountryCode,
+      });
+      fetch(`/v1/connect/directory/mobile-money/resolve?${qs.toString()}`)
+        .then(async (res) => {
+          const data = await readApiJson(res);
+          if (cancelled) return;
+          if (!res.ok) {
+            setPayoutMomoResolution(null);
+            setPayoutMomoResolveError(data.error || 'Number does not match selected country.');
+            return;
+          }
+          setPayoutMomoResolveError(null);
+          setPayoutMomoResolution(data);
+          if (data.confidence === 'prefix_match' && Array.isArray(data.matches) && data.matches.length > 0) {
+            setPayoutMomoProviderId(data.matches[0].id);
+            setPayoutProvider(data.matches[0].name);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setPayoutMomoResolution(null);
+            setPayoutMomoResolveError(null);
+          }
+        });
+    }, 240);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [subRoute, payoutDestType, payoutCountryCode, payoutMaskedAcc]);
+
+  const payoutSelectedCountry =
+    payoutCountryCode && payoutCountryCode !== 'INTL'
+      ? connectCountries.find((c) => c.code === payoutCountryCode) || null
+      : null;
+  const payoutSelectedBank =
+    payoutDestType === 'BANK_ACCOUNT' && payoutBankSlug !== 'OTHER' && payoutBankSlug !== 'INTL'
+      ? payoutBanks.find((b) => b.slug === payoutBankSlug) || null
+      : null;
+  const payoutSelectedMomo =
+    payoutDestType === 'MOBILE_MONEY'
+      ? payoutMomoProviders.find((p) => p.id === payoutMomoProviderId) || null
+      : null;
 
   // Team invite state
   const [inviteName, setInviteName] = useState('');
@@ -361,6 +857,15 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
 
   // Business Settings & Branding form state
   const [bizDisplayName, setBizDisplayName] = useState(business?.displayName || '');
+  const [bizIndustry, setBizIndustry] = useState(
+    business?.industry || business?.mcc || 'Retail & Commerce'
+  );
+  const [bizAnnualRevenue, setBizAnnualRevenue] = useState(business?.annualRevenue || '');
+  const [bizEmployeeCount, setBizEmployeeCount] = useState(business?.employeeCount || '');
+  const [bizWebsiteUrl, setBizWebsiteUrl] = useState(business?.websiteUrl || '');
+  const [bizSocialLinks, setBizSocialLinks] = useState<BusinessSocialLink[]>(
+    Array.isArray(business?.socialLinks) ? business.socialLinks : []
+  );
   const [bizBankName, setBizBankName] = useState(business?.payoutDestinationBank || '');
   const [bizBankAccount, setBizBankAccount] = useState(business?.payoutDestinationAccountMasked || '');
   const [bizCheckoutBrandName, setBizCheckoutBrandName] = useState(
@@ -380,6 +885,11 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
   useEffect(() => {
     if (business) {
       setBizDisplayName(business.displayName);
+      setBizIndustry(business.industry || business.mcc || 'Retail & Commerce');
+      setBizAnnualRevenue(business.annualRevenue || '');
+      setBizEmployeeCount(business.employeeCount || '');
+      setBizWebsiteUrl(business.websiteUrl || '');
+      setBizSocialLinks(Array.isArray(business.socialLinks) ? business.socialLinks : []);
       setBizBankName(business.payoutDestinationBank);
       setBizBankAccount(business.payoutDestinationAccountMasked);
       setBizCheckoutBrandName(business.checkoutBrandName || business.displayName);
@@ -395,6 +905,12 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
   }, [
     business?.id,
     business?.displayName,
+    business?.industry,
+    business?.mcc,
+    business?.annualRevenue,
+    business?.employeeCount,
+    business?.websiteUrl,
+    business?.socialLinks,
     business?.payoutDestinationBank,
     business?.payoutDestinationAccountMasked,
     business?.checkoutBrandName,
@@ -491,7 +1007,7 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(bodyPayload),
       });
-      const data = await res.json();
+      const data = await readApiJson(res);
       if (!res.ok) throw new Error(data.error || 'Could not process checkout payment.');
       onRefreshSnapshot(data.snapshot);
       const generatedInv = data.intent?.generatedInvoiceNumber;
@@ -529,7 +1045,7 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
           label: newBizAccLabel,
         }),
       });
-      const data = await res.json();
+      const data = await readApiJson(res);
       if (!res.ok) throw new Error(data.error || 'Could not open business account.');
       onRefreshSnapshot(data.snapshot);
       setNewBizAccLabel('');
@@ -568,7 +1084,7 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
           customBrandName: bizLinkCustomBrand.trim() || undefined,
         }),
       });
-      const data = await res.json();
+      const data = await readApiJson(res);
       if (!res.ok) throw new Error(data.error || 'Could not create payment link.');
       onRefreshSnapshot(data.snapshot);
       setSelectedBizLinkId(data.link.id);
@@ -598,7 +1114,7 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
           paymentMethod: 'MTN_MOMO_GH',
         }),
       });
-      const data = await res.json();
+      const data = await readApiJson(res);
       if (!res.ok) throw new Error(data.error || 'Collection failed.');
       onRefreshSnapshot(data.snapshot);
       setFeedback({
@@ -615,32 +1131,82 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
   async function handleInitiatePayout(e: React.FormEvent) {
     e.preventDefault();
     setFeedback(null);
+    if (!activePayoutSourceAccount) {
+      setFeedback({ type: 'error', message: 'No active business source account available.' });
+      return;
+    }
     if (!payoutAmount.trim()) {
       setFeedback({ type: 'error', message: 'Enter a payout amount.' });
       return;
     }
+    if (!payoutCountryCode) {
+      setFeedback({ type: 'error', message: 'Select a destination country or international rail.' });
+      return;
+    }
+    if (!payoutDestName.trim()) {
+      setFeedback({ type: 'error', message: 'Enter the recipient or beneficiary name.' });
+      return;
+    }
+
+    let resolvedProvider = payoutProvider.trim();
+    if (payoutDestType === 'MOBILE_MONEY') {
+      if (payoutMomoResolveError) {
+        setFeedback({ type: 'error', message: payoutMomoResolveError });
+        return;
+      }
+      resolvedProvider = (payoutSelectedMomo?.name || payoutProvider).trim();
+      if (!resolvedProvider) {
+        setFeedback({ type: 'error', message: 'Select a mobile money operator.' });
+        return;
+      }
+      if (!payoutMaskedAcc.trim() || payoutMaskedAcc.replace(/[^0-9]/g, '').length < 6) {
+        setFeedback({ type: 'error', message: 'Enter a valid mobile money phone number.' });
+        return;
+      }
+    } else {
+      if (!resolvedProvider) {
+        setFeedback({ type: 'error', message: 'Select or enter the destination bank name.' });
+        return;
+      }
+      if (!payoutMaskedAcc.trim()) {
+        setFeedback({ type: 'error', message: 'Enter the destination bank account number or IBAN.' });
+        return;
+      }
+    }
+
+    const payload = buildBusinessPayoutPayloadDetails({
+      destinationType: payoutDestType,
+      recipientName: payoutDestName,
+      providerName: resolvedProvider,
+      accountOrPhone:
+        payoutDestType === 'MOBILE_MONEY'
+          ? payoutMomoResolution?.normalized_phone || payoutMaskedAcc
+          : payoutMaskedAcc,
+      bankCodeOrSwift: payoutBankCode,
+      countryCode: payoutCountryCode,
+      countryName: payoutSelectedCountry?.name,
+    });
+
     setSubmitting(true);
     try {
       const res = await apiFetch(`/v1/businesses/${business.id}/payouts`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          sourceAccountId: primaryMerchantAcc.id,
-          destinationType: 'BANK_ACCOUNT',
-          destinationProvider: payoutProvider,
-          destinationAccountMasked: payoutMaskedAcc,
-          destinationName: payoutDestName,
+          sourceAccountId: activePayoutSourceAccount.id,
+          ...payload,
           amountDisplay: payoutAmount,
         }),
       });
-      const data = await res.json();
+      const data = await readApiJson(res);
       if (!res.ok) throw new Error(data.error || 'Could not initiate payout.');
       onRefreshSnapshot(data.snapshot);
+      setPayoutAmount('');
       setFeedback({
         type: 'success',
         message: data.payout.requiresDualApproval
           ? `Payout of ${data.payout.formattedAmount} submitted and awaiting approval from a second team officer.`
-          : `Payout of ${data.payout.formattedAmount} sent to ${payoutProvider}.`,
+          : `Payout of ${data.payout.formattedAmount} sent to ${payload.destinationProvider}.`,
       });
     } catch (err: any) {
       setFeedback({ type: 'error', message: err.message });
@@ -654,7 +1220,7 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
     setSubmitting(true);
     try {
       const res = await apiFetch(`/v1/payouts/${payoutId}/approve`, { method: 'POST' });
-      const data = await res.json();
+      const data = await readApiJson(res);
       if (!res.ok) throw new Error(data.error || 'Approval failed.');
       onRefreshSnapshot(data.snapshot);
       setFeedback({
@@ -677,7 +1243,7 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ reason: 'Declined during team review' }),
       });
-      const data = await res.json();
+      const data = await readApiJson(res);
       if (!res.ok) throw new Error(data.error || 'Could not reject payout.');
       onRefreshSnapshot(data.snapshot);
       setFeedback({
@@ -705,7 +1271,7 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ transactionId: refundTxId, reason: refundReason }),
       });
-      const data = await res.json();
+      const data = await readApiJson(res);
       if (!res.ok) throw new Error(data.error || 'Could not process refund.');
       onRefreshSnapshot(data.snapshot);
       setFeedback({
@@ -733,7 +1299,7 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ fullName: inviteName, email: inviteEmail, role: inviteRole }),
       });
-      const data = await res.json();
+      const data = await readApiJson(res);
       if (!res.ok) throw new Error(data.error || 'Could not invite member.');
       onRefreshSnapshot(data.snapshot);
       setInviteName('');
@@ -762,7 +1328,7 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ label: editAccountLabel.trim() }),
       });
-      const data = await res.json();
+      const data = await readApiJson(res);
       if (!res.ok) throw new Error(data.error || 'Could not rename account.');
       onRefreshSnapshot(data.snapshot);
       setEditingAccountId(null);
@@ -779,7 +1345,7 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
     setSubmitting(true);
     try {
       const res = await apiFetch(`/v1/accounts/${accountId}`, { method: 'DELETE' });
-      const data = await res.json();
+      const data = await readApiJson(res);
       if (!res.ok) throw new Error(data.error || 'Could not close account.');
       onRefreshSnapshot(data.snapshot);
       setConfirmDeleteId(null);
@@ -809,7 +1375,7 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(patchBody),
       });
-      const data = await res.json();
+      const data = await readApiJson(res);
       if (!res.ok) throw new Error(data.error || 'Could not update checkout session.');
       onRefreshSnapshot(data.snapshot);
       setEditingIntentId(null);
@@ -826,7 +1392,7 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
     setSubmitting(true);
     try {
       const res = await apiFetch(`/v1/payment-intents/${intentId}`, { method: 'DELETE' });
-      const data = await res.json();
+      const data = await readApiJson(res);
       if (!res.ok) throw new Error(data.error || 'Could not cancel checkout.');
       onRefreshSnapshot(data.snapshot);
       setConfirmDeleteId(null);
@@ -843,7 +1409,7 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
     setSubmitting(true);
     try {
       const res = await apiFetch(`/v1/payouts/${payoutId}`, { method: 'DELETE' });
-      const data = await res.json();
+      const data = await readApiJson(res);
       if (!res.ok) throw new Error(data.error || 'Could not cancel payout.');
       onRefreshSnapshot(data.snapshot);
       setConfirmDeleteId(null);
@@ -873,7 +1439,7 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
           customBrandName: editLinkCustomBrand.trim(),
         }),
       });
-      const data = await res.json();
+      const data = await readApiJson(res);
       if (!res.ok) throw new Error(data.error || 'Could not update payment link.');
       onRefreshSnapshot(data.snapshot);
       setEditingLinkId(null);
@@ -894,7 +1460,7 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ active }),
       });
-      const data = await res.json();
+      const data = await readApiJson(res);
       if (!res.ok) throw new Error(data.error || 'Could not update link status.');
       onRefreshSnapshot(data.snapshot);
       setFeedback({ type: 'success', message: active ? 'Payment link resumed.' : 'Payment link paused.' });
@@ -910,7 +1476,7 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
     setSubmitting(true);
     try {
       const res = await apiFetch(`/v1/payment-links/${linkId}`, { method: 'DELETE' });
-      const data = await res.json();
+      const data = await readApiJson(res);
       if (!res.ok) throw new Error(data.error || 'Could not delete payment link.');
       onRefreshSnapshot(data.snapshot);
       setConfirmDeleteId(null);
@@ -931,7 +1497,7 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ role: newRole }),
       });
-      const data = await res.json();
+      const data = await readApiJson(res);
       if (!res.ok) throw new Error(data.error || 'Could not update member role.');
       onRefreshSnapshot(data.snapshot);
       setFeedback({ type: 'success', message: `Member role updated to ${formatRoleBadge(newRole)}.` });
@@ -949,7 +1515,7 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
       const res = await apiFetch(`/v1/businesses/${business.id}/members/${memberId}`, {
         method: 'DELETE',
       });
-      const data = await res.json();
+      const data = await readApiJson(res);
       if (!res.ok) throw new Error(data.error || 'Could not remove team member.');
       onRefreshSnapshot(data.snapshot);
       setConfirmDeleteId(null);
@@ -973,6 +1539,15 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           displayName: bizDisplayName,
+          ...(bizIndustry && bizAnnualRevenue && bizEmployeeCount
+            ? {
+                industry: bizIndustry,
+                annualRevenue: bizAnnualRevenue,
+                employeeCount: bizEmployeeCount,
+              }
+            : {}),
+          websiteUrl: bizWebsiteUrl.trim() || null,
+          socialLinks: bizSocialLinks,
           payoutDestinationBank: bizBankName,
           payoutDestinationAccountMasked: bizBankAccount,
           checkoutBrandName: bizCheckoutBrandName,
@@ -986,7 +1561,7 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
           contactEmail: bizContactEmail.trim() || null,
         }),
       });
-      const data = await res.json();
+      const data = await readApiJson(res);
       if (!res.ok) throw new Error(data.error || 'Could not update business settings.');
       onRefreshSnapshot(data.snapshot);
       setShowLinkBranding(false);
@@ -1458,27 +2033,159 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
               </div>
 
               <div>
+                <label htmlFor="bus-pm-region" className="block text-xs font-medium text-slate-700 mb-1.5">
+                  Country / Payment Rail
+                </label>
+                <select
+                  id="bus-pm-region"
+                  value={pmRegion}
+                  onChange={(e) => handleSelectPmRegion(e.target.value)}
+                  className="w-full px-3.5 py-2.5 min-h-[44px] text-sm border border-slate-300 rounded-lg bg-white text-slate-900"
+                >
+                  {pmType === 'BANK_ACCOUNT' && (
+                    <optgroup label="Global Bank Rails">
+                      {GLOBAL_BANK_REGION_OPTIONS.map((opt) => (
+                        <option key={opt.id} value={opt.id}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                  <optgroup label={`Africa Directory (${connectCountries.length || 54} Countries)`}>
+                    {connectCountries.length === 0 ? (
+                      <option value={pmRegion}>
+                        {connectCountriesLoading ? 'Loading country directory...' : pmRegion}
+                      </option>
+                    ) : (
+                      connectCountries
+                        .filter((c) => pmType === 'BANK_ACCOUNT' || c.mobile_money_available)
+                        .map((c) => (
+                          <option key={c.code} value={c.code}>
+                            {c.name} ({c.currency}) · {pmType === 'BANK_ACCOUNT' ? `${c.bank_count} banks` : `${c.mobile_money_provider_count} wallets`}
+                          </option>
+                        ))
+                    )}
+                  </optgroup>
+                </select>
+                {connectCountriesError && (
+                  <p className="text-[11px] text-red-600 mt-1.5">{connectCountriesError}</p>
+                )}
+              </div>
+
+              <div>
                 <label htmlFor="bus-pm-provider" className="block text-xs font-medium text-slate-700 mb-1.5">
                   {pmType === 'BANK_ACCOUNT' ? 'Bank Provider' : 'Mobile Money Provider'}
                 </label>
-                <select
-                  id="bus-pm-provider"
-                  value={selectedPmProvider.id}
-                  onChange={(e) => handleSelectPmProvider(e.target.value)}
-                  className="w-full px-3.5 py-2.5 min-h-[44px] text-sm border border-slate-300 rounded-lg bg-white text-slate-900"
-                >
-                  {availablePmProviders.map((prov) => (
-                    <option key={prov.id} value={prov.id}>
-                      {prov.name} ({prov.defaultCurrency})
-                    </option>
-                  ))}
-                </select>
-                <p className="text-[11px] text-slate-500 mt-1.5 leading-relaxed">
-                  {selectedPmProvider.helperText}
-                </p>
+                {isGlobalRegion ? (
+                  <>
+                    <select
+                      id="bus-pm-provider"
+                      value={selectedGlobalProvider.id}
+                      onChange={(e) => handleSelectPmProvider(e.target.value)}
+                      className="w-full px-3.5 py-2.5 min-h-[44px] text-sm border border-slate-300 rounded-lg bg-white text-slate-900"
+                    >
+                      {globalRailProviders.map((prov) => (
+                        <option key={prov.id} value={prov.id}>
+                          {prov.name} ({prov.defaultCurrency})
+                        </option>
+                      ))}
+                    </select>
+                    <p className="text-[11px] text-slate-500 mt-1.5 leading-relaxed">
+                      {selectedGlobalProvider.helperText}
+                    </p>
+                  </>
+                ) : pmType === 'BANK_ACCOUNT' ? (
+                  <>
+                    <select
+                      id="bus-pm-provider"
+                      value={isUsingCustomBank ? 'bank_custom' : selectedDirectoryBank?.slug || 'bank_custom'}
+                      disabled={connectProvidersLoading}
+                      onChange={(e) => handleSelectPmProvider(e.target.value)}
+                      className="w-full px-3.5 py-2.5 min-h-[44px] text-sm border border-slate-300 rounded-lg bg-white text-slate-900 disabled:bg-slate-50"
+                    >
+                      {connectProvidersLoading ? (
+                        <option value="">Loading verified banks...</option>
+                      ) : (
+                        <>
+                          {connectBanks.map((bank) => (
+                            <option key={bank.slug} value={bank.slug}>
+                              {bank.name} ({bank.code})
+                            </option>
+                          ))}
+                          <option value="bank_custom">Other Bank in {selectedConnectCountry?.name || pmRegion}</option>
+                        </>
+                      )}
+                    </select>
+                    {connectProvidersError ? (
+                      <p className="text-[11px] text-red-600 mt-1.5">{connectProvidersError}</p>
+                    ) : selectedDirectoryBank ? (
+                      <div className="mt-1.5 text-[11px] text-slate-500 flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                        {selectedDirectoryBank.logo_url && (
+                          <img
+                            src={selectedDirectoryBank.logo_url}
+                            alt=""
+                            className="w-5 h-5 rounded object-contain bg-white border border-slate-200 p-0.5 shrink-0"
+                            onError={(e) => {
+                              e.currentTarget.style.display = 'none';
+                            }}
+                          />
+                        )}
+                        <span className="capitalize">{selectedDirectoryBank.type} bank</span>
+                        {selectedDirectoryBank.ussd && (
+                          <span className="font-mono">USSD {selectedDirectoryBank.ussd}</span>
+                        )}
+                        {selectedDirectoryBank.brand_domain && (
+                          <span>{selectedDirectoryBank.brand_domain}</span>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="text-[11px] text-slate-500 mt-1.5 leading-relaxed">
+                        Enter your local bank details for {selectedConnectCountry?.name || pmRegion}.
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <select
+                      id="bus-pm-provider"
+                      value={selectedDirectoryMomo?.id || ''}
+                      disabled={connectProvidersLoading || connectMomoProviders.length === 0}
+                      onChange={(e) => handleSelectPmProvider(e.target.value)}
+                      className="w-full px-3.5 py-2.5 min-h-[44px] text-sm border border-slate-300 rounded-lg bg-white text-slate-900 disabled:bg-slate-50"
+                    >
+                      {connectProvidersLoading ? (
+                        <option value="">Loading mobile money providers...</option>
+                      ) : connectMomoProviders.length === 0 ? (
+                        <option value="">No mobile money providers listed</option>
+                      ) : (
+                        connectMomoProviders.map((prov) => (
+                          <option key={prov.id} value={prov.id}>
+                            {prov.name} ({prov.currency})
+                          </option>
+                        ))
+                      )}
+                    </select>
+                    {connectProvidersError ? (
+                      <p className="text-[11px] text-red-600 mt-1.5">{connectProvidersError}</p>
+                    ) : selectedDirectoryMomo ? (
+                      <div className="mt-1.5 text-[11px] text-slate-500 space-y-0.5">
+                        <div>
+                          Operator: <span className="text-slate-700 font-medium">{selectedDirectoryMomo.operator}</span>
+                          {selectedDirectoryMomo.ussd_code ? ` · USSD ${selectedDirectoryMomo.ussd_code}` : ''}
+                        </div>
+                        <div>
+                          Integration: <span className="font-medium text-slate-700">{selectedDirectoryMomo.integration_status.replace(/_/g, ' ')}</span>
+                          {selectedDirectoryMomo.msisdn_prefixes && selectedDirectoryMomo.msisdn_prefixes.length > 0
+                            ? ` · Prefixes: ${selectedDirectoryMomo.msisdn_prefixes.slice(0, 6).join(', ')}${selectedDirectoryMomo.msisdn_prefixes.length > 6 ? '…' : ''}`
+                            : ''}
+                        </div>
+                      </div>
+                    ) : null}
+                  </>
+                )}
               </div>
 
-              {pmType === 'BANK_ACCOUNT' && selectedPmProvider.id === 'bank_custom' && (
+              {isUsingCustomBank && (
                 <div>
                   <label htmlFor="bus-pm-custom-bank" className="block text-xs font-medium text-slate-700 mb-1.5">
                     Bank Name
@@ -1488,7 +2195,7 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
                     type="text"
                     value={pmCustomProvider}
                     onChange={(e) => setPmCustomProvider(e.target.value)}
-                    placeholder="e.g. Fidelity Bank, Wells Fargo, Monzo"
+                    placeholder="Enter bank name"
                     className="w-full px-3.5 py-2.5 min-h-[44px] text-sm border border-slate-300 rounded-lg"
                   />
                 </div>
@@ -1510,11 +2217,11 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
 
               {pmType === 'BANK_ACCOUNT' && (
                 <>
-                  {selectedPmProvider.bankRail === 'US_ACH' && (
+                  {isGlobalRegion && selectedGlobalProvider.bankRail === 'US_ACH' && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
                       <div>
                         <label htmlFor="bus-pm-routing-code" className="block text-xs font-medium text-slate-700 mb-1.5">
-                          {selectedPmProvider.codeLabel}
+                          {selectedGlobalProvider.codeLabel}
                         </label>
                         <input
                           id="bus-pm-routing-code"
@@ -1523,7 +2230,7 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
                           maxLength={9}
                           value={pmRoutingOrCode}
                           onChange={(e) => setPmRoutingOrCode(e.target.value.replace(/[^0-9]/g, '').slice(0, 9))}
-                          placeholder={selectedPmProvider.codePlaceholder}
+                          placeholder={selectedGlobalProvider.codePlaceholder}
                           className="w-full px-3.5 py-2.5 min-h-[44px] text-sm font-mono tabular-nums border border-slate-300 rounded-lg"
                         />
                       </div>
@@ -1544,11 +2251,11 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
                     </div>
                   )}
 
-                  {selectedPmProvider.bankRail === 'UK_FPS' && (
+                  {isGlobalRegion && selectedGlobalProvider.bankRail === 'UK_FPS' && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
                       <div>
                         <label htmlFor="bus-pm-routing-code-uk" className="block text-xs font-medium text-slate-700 mb-1.5">
-                          {selectedPmProvider.codeLabel}
+                          {selectedGlobalProvider.codeLabel}
                         </label>
                         <input
                           id="bus-pm-routing-code-uk"
@@ -1557,7 +2264,7 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
                           maxLength={8}
                           value={pmRoutingOrCode}
                           onChange={(e) => setPmRoutingOrCode(e.target.value)}
-                          placeholder={selectedPmProvider.codePlaceholder}
+                          placeholder={selectedGlobalProvider.codePlaceholder}
                           className="w-full px-3.5 py-2.5 min-h-[44px] text-sm font-mono tabular-nums border border-slate-300 rounded-lg"
                         />
                       </div>
@@ -1572,19 +2279,19 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
                           maxLength={12}
                           value={pmAccountOrCardInput}
                           onChange={(e) => setPmAccountOrCardInput(e.target.value)}
-                          placeholder={selectedPmProvider.accountPlaceholder}
+                          placeholder={selectedGlobalProvider.accountPlaceholder}
                           className="w-full px-3.5 py-2.5 min-h-[44px] text-sm font-mono tabular-nums border border-slate-300 rounded-lg"
                         />
                       </div>
                     </div>
                   )}
 
-                  {selectedPmProvider.bankRail !== 'UK_FPS' && (
+                  {(!isGlobalRegion || selectedGlobalProvider.bankRail !== 'UK_FPS') && (
                     <div>
                       <label htmlFor="bus-pm-account-input" className="block text-xs font-medium text-slate-700 mb-1.5">
-                        {selectedPmProvider.bankRail === 'EU_SEPA'
+                        {isGlobalRegion && selectedGlobalProvider.bankRail === 'EU_SEPA'
                           ? 'IBAN'
-                          : selectedPmProvider.bankRail === 'CUSTOM_BANK'
+                          : isUsingCustomBank
                           ? 'Account Number or IBAN'
                           : 'Account Number'}
                       </label>
@@ -1593,34 +2300,55 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
                         type="text"
                         value={pmAccountOrCardInput}
                         onChange={(e) => setPmAccountOrCardInput(e.target.value)}
-                        placeholder={selectedPmProvider.accountPlaceholder}
+                        placeholder={
+                          isGlobalRegion
+                            ? selectedGlobalProvider.accountPlaceholder
+                            : 'Enter account number'
+                        }
                         className="w-full px-3.5 py-2.5 min-h-[44px] text-sm font-mono tabular-nums border border-slate-300 rounded-lg"
                       />
                     </div>
                   )}
 
-                  {selectedPmProvider.bankRail !== 'US_ACH' &&
-                    selectedPmProvider.bankRail !== 'UK_FPS' &&
-                    selectedPmProvider.codeLabel && (
+                  {isGlobalRegion &&
+                    selectedGlobalProvider.bankRail !== 'US_ACH' &&
+                    selectedGlobalProvider.bankRail !== 'UK_FPS' &&
+                    selectedGlobalProvider.codeLabel && (
                       <div>
                         <label htmlFor="bus-pm-routing-code-gen" className="block text-xs font-medium text-slate-700 mb-1.5">
-                          {selectedPmProvider.codeLabel}
+                          {selectedGlobalProvider.codeLabel}
                         </label>
                         <input
                           id="bus-pm-routing-code-gen"
                           type="text"
                           value={pmRoutingOrCode}
                           onChange={(e) => setPmRoutingOrCode(e.target.value)}
-                          placeholder={selectedPmProvider.codePlaceholder}
+                          placeholder={selectedGlobalProvider.codePlaceholder}
                           className="w-full px-3.5 py-2.5 min-h-[44px] text-sm font-mono tabular-nums border border-slate-300 rounded-lg"
                         />
                       </div>
                     )}
 
-                  {selectedPmProvider.supportedCurrencies.length > 1 && (
+                  {!isGlobalRegion && (
+                    <div>
+                      <label htmlFor="bus-pm-routing-code-gen" className="block text-xs font-medium text-slate-700 mb-1.5">
+                        Branch / SWIFT Code <span className="text-slate-400 font-normal">(optional)</span>
+                      </label>
+                      <input
+                        id="bus-pm-routing-code-gen"
+                        type="text"
+                        value={pmRoutingOrCode}
+                        onChange={(e) => setPmRoutingOrCode(e.target.value)}
+                        placeholder={selectedDirectoryBank?.code || 'Branch or SWIFT code'}
+                        className="w-full px-3.5 py-2.5 min-h-[44px] text-sm font-mono tabular-nums border border-slate-300 rounded-lg"
+                      />
+                    </div>
+                  )}
+
+                  {supportedSettlementCurrencies.length > 1 && (
                     <div>
                       <label htmlFor="bus-pm-curr" className="block text-xs font-medium text-slate-700 mb-1.5">
-                        Account Currency
+                        Settlement Currency
                       </label>
                       <select
                         id="bus-pm-curr"
@@ -1628,25 +2356,30 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
                         onChange={(e) => setPmCurrency(e.target.value as CurrencyCode)}
                         className="w-full px-3.5 py-2.5 min-h-[44px] text-sm border border-slate-300 rounded-lg bg-white"
                       >
-                        {selectedPmProvider.supportedCurrencies.map((c) => (
+                        {supportedSettlementCurrencies.map((c) => (
                           <option key={c} value={c}>
                             {c}
                           </option>
                         ))}
                       </select>
+                      {selectedConnectCountry && selectedConnectCountry.currency !== pmCurrency && (
+                        <p className="text-[11px] text-slate-500 mt-1">
+                          Local bank currency: {selectedConnectCountry.currency}. Settled from your {pmCurrency} wallet.
+                        </p>
+                      )}
                     </div>
                   )}
                 </>
               )}
 
               {pmType === 'MOBILE_MONEY' && (
-                <div>
-                  <label htmlFor="bus-pm-momo" className="block text-xs font-medium text-slate-700 mb-1.5">
+                <div className="space-y-2">
+                  <label htmlFor="bus-pm-momo" className="block text-xs font-medium text-slate-700">
                     Mobile Money Number
                   </label>
                   <div className="flex items-stretch border border-slate-300 rounded-lg overflow-hidden focus-within:ring-2 focus-within:ring-blue-500/25">
                     <span className="inline-flex items-center px-3 bg-slate-50 border-r border-slate-200 text-xs font-mono font-semibold text-slate-700 select-none">
-                      {selectedPmProvider.dialPrefix || '+233'}
+                      {effectiveDialPrefix || '+233'}
                     </span>
                     <input
                       id="bus-pm-momo"
@@ -1654,13 +2387,47 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
                       inputMode="tel"
                       value={pmAccountOrCardInput}
                       onChange={(e) => setPmAccountOrCardInput(e.target.value)}
-                      placeholder={selectedPmProvider.phonePlaceholder || '024 891 4402'}
+                      placeholder="Enter wallet phone number"
                       className="flex-1 min-w-0 px-3 py-2.5 min-h-[44px] text-sm font-mono tabular-nums bg-white focus:outline-none"
                     />
                     <span className="inline-flex items-center px-2.5 bg-slate-50 border-l border-slate-200 text-[11px] font-semibold text-slate-500 select-none">
                       {pmCurrency}
                     </span>
                   </div>
+                  {connectPhoneResolution && (
+                    <div
+                      data-testid="bus-momo-resolve-hint"
+                      className={`text-[11px] ${
+                        connectPhoneResolution.confidence === 'prefix_match'
+                          ? 'text-emerald-700'
+                          : 'text-slate-500'
+                      }`}
+                    >
+                      {connectPhoneResolution.confidence === 'prefix_match' &&
+                      connectPhoneResolution.matches.length > 0
+                        ? `Prefix ${connectPhoneResolution.matched_prefix} matches ${connectPhoneResolution.matches.map((m) => m.name).join(' / ')} (${connectPhoneResolution.country_name})`
+                        : `Valid ${connectPhoneResolution.country_name} number (${connectPhoneResolution.normalized_phone})`}
+                    </div>
+                  )}
+                  {supportedSettlementCurrencies.length > 1 && (
+                    <div>
+                      <label htmlFor="bus-pm-momo-curr" className="block text-xs font-medium text-slate-700 mb-1">
+                        Settlement Currency
+                      </label>
+                      <select
+                        id="bus-pm-momo-curr"
+                        value={pmCurrency}
+                        onChange={(e) => setPmCurrency(e.target.value as CurrencyCode)}
+                        className="w-full px-3.5 py-2 min-h-[40px] text-sm border border-slate-300 rounded-lg bg-white"
+                      >
+                        {supportedSettlementCurrencies.map((c) => (
+                          <option key={c} value={c}>
+                            {c}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -1673,7 +2440,7 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
                   type="text"
                   value={pmLabel}
                   onChange={(e) => setPmLabel(e.target.value)}
-                  placeholder={`e.g. ${selectedPmProvider.defaultNickname}`}
+                  placeholder={`e.g. ${effectiveDefaultNickname}`}
                   className="w-full px-3.5 py-2.5 min-h-[44px] text-sm border border-slate-300 rounded-lg"
                 />
               </div>
@@ -1683,7 +2450,7 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
                   Saved Preview
                 </div>
                 <div className="text-sm font-semibold text-slate-900 truncate">
-                  {pmLabel.trim() || selectedPmProvider.defaultNickname}
+                  {pmLabel.trim() || effectiveDefaultNickname}
                 </div>
                 <div className="text-xs text-slate-600 truncate">
                   {effectivePmProviderName}
@@ -2240,36 +3007,369 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
       {subRoute === '/business/payouts' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="p-6 bg-white rounded-2xl border border-slate-200 space-y-4">
-            <h2 className="text-base font-semibold text-slate-900">Send Payout to Bank</h2>
-            <p className="text-xs text-slate-500">
-              Payouts over GH₵5,000.00 require approval from a second Owner or Admin before transfer.
-            </p>
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">Send Business Payout</h2>
+              <p className="text-xs text-slate-500 mt-1">
+                Payouts over GH₵5,000.00 require approval from a second Owner or Admin before transfer.
+              </p>
+            </div>
             <form onSubmit={handleInitiatePayout} className="space-y-4">
               <div>
+                <span className="block text-xs font-medium text-slate-700 mb-1.5">
+                  Payout Rail
+                </span>
+                <div
+                  role="tablist"
+                  aria-label="Business Payout Rail"
+                  className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-xl"
+                >
+                  {(
+                    [
+                      { id: 'BANK_ACCOUNT', label: 'Bank Account', icon: Building2 },
+                      { id: 'MOBILE_MONEY', label: 'Mobile Money', icon: Smartphone },
+                    ] as const
+                  ).map((item) => {
+                    const Icon = item.icon;
+                    const active = payoutDestType === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => {
+                          setPayoutDestType(item.id);
+                          setPayoutMaskedAcc('');
+                          setPayoutBankCode('');
+                          setPayoutMomoResolution(null);
+                          setPayoutMomoResolveError(null);
+                          if (item.id === 'MOBILE_MONEY' && payoutCountryCode === 'INTL') {
+                            setPayoutCountryCode('');
+                          }
+                        }}
+                        className={`flex items-center justify-center gap-1.5 px-2 py-2 min-h-[40px] text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
+                          active
+                            ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        <Icon className="w-3.5 h-3.5 shrink-0" />
+                        <span>{item.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {businessAccounts.length > 1 && (
+                <div>
+                  <label htmlFor="po-source-account" className="block text-xs font-medium text-slate-700 mb-1.5">
+                    Source Merchant Account
+                  </label>
+                  <select
+                    id="po-source-account"
+                    value={activePayoutSourceAccount?.id || ''}
+                    onChange={(e) => setPayoutSourceAccountId(e.target.value)}
+                    className="w-full px-3.5 py-2.5 min-h-[44px] text-sm border border-slate-300 rounded-lg bg-white text-slate-900"
+                  >
+                    {businessAccounts.map((acc) => (
+                      <option key={acc.id} value={acc.id}>
+                        {acc.label} ({acc.currency} · {acc.balance.formattedAvailable})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div>
                 <label htmlFor="po-amount" className="block text-xs font-medium text-slate-700 mb-1.5">
-                  Amount ({primaryMerchantAcc?.currency})
+                  Amount ({activePayoutSourceAccount?.currency})
                 </label>
                 <input
                   id="po-amount"
                   type="text"
                   inputMode="decimal"
+                  required
                   value={payoutAmount}
                   onChange={(e) => setPayoutAmount(e.target.value)}
+                  placeholder="0.00"
                   className="w-full px-3.5 py-2.5 min-h-[44px] text-sm font-mono border border-slate-300 rounded-lg"
                 />
               </div>
+
               <div>
-                <label htmlFor="po-bank" className="block text-xs font-medium text-slate-700 mb-1.5">
-                  Destination Bank
+                <label htmlFor="po-country" className="block text-xs font-medium text-slate-700 mb-1.5">
+                  Destination Country {payoutDestType === 'BANK_ACCOUNT' ? '/ Rail' : ''}
+                </label>
+                <select
+                  id="po-country"
+                  value={payoutCountryCode}
+                  disabled={connectCountriesLoading && connectCountries.length === 0}
+                  onChange={(e) => {
+                    const nextCode = e.target.value;
+                    setPayoutCountryCode(nextCode);
+                    setPayoutProvider('');
+                    setPayoutBankCode('');
+                    setPayoutBankSlug('');
+                    setPayoutMomoProviderId('');
+                    setPayoutMomoResolution(null);
+                    setPayoutMomoResolveError(null);
+                  }}
+                  className="w-full px-3.5 py-2.5 min-h-[44px] text-sm border border-slate-300 rounded-lg bg-white text-slate-900 disabled:bg-slate-50"
+                >
+                  {connectCountriesLoading && connectCountries.length === 0 ? (
+                    <option value="">Loading destination countries...</option>
+                  ) : (
+                    <>
+                      <optgroup label={`Africa Directory (${connectCountries.length} Countries)`}>
+                        {connectCountries
+                          .filter((c) =>
+                            payoutDestType === 'MOBILE_MONEY' ? c.mobile_money_available : c.banks_available
+                          )
+                          .map((c) => (
+                            <option key={c.code} value={c.code}>
+                              {c.name} ({c.currency}) ·{' '}
+                              {payoutDestType === 'MOBILE_MONEY'
+                                ? `${c.mobile_money_provider_count} MoMo`
+                                : `${c.bank_count} banks`}
+                            </option>
+                          ))}
+                      </optgroup>
+                      {payoutDestType === 'BANK_ACCOUNT' && (
+                        <optgroup label="Global Rails">
+                          <option value="INTL">International Bank Transfer (SWIFT / IBAN / ACH)</option>
+                        </optgroup>
+                      )}
+                    </>
+                  )}
+                </select>
+                {connectCountriesError && (
+                  <p className="text-[11px] text-red-600 mt-1">{connectCountriesError}</p>
+                )}
+              </div>
+
+              {payoutDestType === 'BANK_ACCOUNT' ? (
+                <>
+                  {payoutCountryCode && payoutCountryCode !== 'INTL' && (
+                    <div>
+                      <label htmlFor="po-bank-select" className="block text-xs font-medium text-slate-700 mb-1.5">
+                        Verified Bank Directory
+                      </label>
+                      <select
+                        id="po-bank-select"
+                        value={payoutBankSlug}
+                        disabled={payoutProvidersLoading || !payoutCountryCode}
+                        onChange={(e) => {
+                          const slug = e.target.value;
+                          setPayoutBankSlug(slug);
+                          if (slug === 'OTHER') {
+                            setPayoutProvider('');
+                            setPayoutBankCode('');
+                            return;
+                          }
+                          const found = payoutBanks.find((b) => b.slug === slug);
+                          if (found) {
+                            setPayoutProvider(found.name);
+                            setPayoutBankCode(found.code || '');
+                          }
+                        }}
+                        className="w-full px-3.5 py-2.5 min-h-[44px] text-sm border border-slate-300 rounded-lg bg-white text-slate-900 disabled:bg-slate-50"
+                      >
+                        {payoutProvidersLoading ? (
+                          <option value="">Loading verified banks...</option>
+                        ) : (
+                          <>
+                            {payoutBanks.map((bank) => (
+                              <option key={bank.slug} value={bank.slug}>
+                                {bank.name} ({bank.code})
+                              </option>
+                            ))}
+                            <option value="OTHER">
+                              Other Bank in {payoutSelectedCountry?.name || payoutCountryCode}
+                            </option>
+                          </>
+                        )}
+                      </select>
+                      {payoutProvidersError ? (
+                        <p className="text-[11px] text-red-600 mt-1">{payoutProvidersError}</p>
+                      ) : payoutSelectedBank ? (
+                        <div className="mt-1.5 flex items-center gap-2 text-[11px] text-slate-500">
+                          {payoutSelectedBank.logo_url && (
+                            <img
+                              src={payoutSelectedBank.logo_url}
+                              alt=""
+                              className="w-5 h-5 rounded object-contain bg-white border border-slate-200 p-0.5 shrink-0"
+                              onError={(e) => {
+                                e.currentTarget.style.display = 'none';
+                              }}
+                            />
+                          )}
+                          <p className="min-w-0">
+                            <span className="capitalize">{payoutSelectedBank.type} bank</span>
+                            {payoutSelectedBank.brand_domain ? ` · ${payoutSelectedBank.brand_domain}` : ''}
+                            {payoutSelectedBank.ussd ? ` · USSD ${payoutSelectedBank.ussd}` : ''}
+                          </p>
+                        </div>
+                      ) : null}
+                    </div>
+                  )}
+
+                  <div>
+                    <label htmlFor="po-bank" className="block text-xs font-medium text-slate-700 mb-1.5">
+                      Destination Bank Name
+                    </label>
+                    <input
+                      id="po-bank"
+                      type="text"
+                      required
+                      value={payoutProvider}
+                      onChange={(e) => {
+                        setPayoutProvider(e.target.value);
+                        if (payoutSelectedBank && e.target.value !== payoutSelectedBank.name) {
+                          setPayoutBankSlug('OTHER');
+                        }
+                      }}
+                      placeholder="Select bank above or enter bank name"
+                      className="w-full px-3.5 py-2.5 min-h-[44px] text-sm border border-slate-300 rounded-lg"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label htmlFor="po-account" className="block text-xs font-medium text-slate-700 mb-1.5">
+                        Account Number / IBAN
+                      </label>
+                      <input
+                        id="po-account"
+                        type="text"
+                        required
+                        value={payoutMaskedAcc}
+                        onChange={(e) => setPayoutMaskedAcc(e.target.value)}
+                        placeholder="Recipient account number"
+                        className="w-full px-3.5 py-2.5 min-h-[44px] text-sm font-mono border border-slate-300 rounded-lg"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="po-bank-code" className="block text-xs font-medium text-slate-700 mb-1.5">
+                        Bank Code / SWIFT
+                      </label>
+                      <input
+                        id="po-bank-code"
+                        type="text"
+                        value={payoutBankCode}
+                        onChange={(e) => setPayoutBankCode(e.target.value)}
+                        placeholder={payoutSelectedBank?.code || 'Sort code / SWIFT'}
+                        className="w-full px-3.5 py-2.5 min-h-[44px] text-sm font-mono uppercase border border-slate-300 rounded-lg"
+                      />
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div>
+                    <label htmlFor="po-momo-provider" className="block text-xs font-medium text-slate-700 mb-1.5">
+                      Mobile Money Operator
+                    </label>
+                    <select
+                      id="po-momo-provider"
+                      value={payoutMomoProviderId}
+                      disabled={payoutProvidersLoading || payoutMomoProviders.length === 0}
+                      onChange={(e) => {
+                        const nextId = e.target.value;
+                        setPayoutMomoProviderId(nextId);
+                        const match = payoutMomoProviders.find((p) => p.id === nextId);
+                        if (match) setPayoutProvider(match.name);
+                      }}
+                      className="w-full px-3.5 py-2.5 min-h-[44px] text-sm border border-slate-300 rounded-lg bg-white text-slate-900 disabled:bg-slate-50"
+                    >
+                      {payoutProvidersLoading ? (
+                        <option value="">Loading operators...</option>
+                      ) : payoutMomoProviders.length === 0 ? (
+                        <option value="">No mobile money operators listed</option>
+                      ) : (
+                        payoutMomoProviders.map((prov) => (
+                          <option key={prov.id} value={prov.id}>
+                            {prov.name} ({prov.currency})
+                          </option>
+                        ))
+                      )}
+                    </select>
+                    {payoutProvidersError ? (
+                      <p className="text-[11px] text-red-600 mt-1">{payoutProvidersError}</p>
+                    ) : payoutSelectedMomo ? (
+                      <p className="text-[11px] text-slate-500 mt-1">
+                        {payoutSelectedMomo.operator}
+                        {payoutSelectedMomo.ussd_code ? ` · USSD ${payoutSelectedMomo.ussd_code}` : ''}
+                        {payoutSelectedMomo.msisdn_prefixes && payoutSelectedMomo.msisdn_prefixes.length > 0
+                          ? ` · Prefixes: ${payoutSelectedMomo.msisdn_prefixes.join(', ')}`
+                          : ''}
+                      </p>
+                    ) : null}
+                  </div>
+
+                  <div>
+                    <label htmlFor="po-momo-phone" className="block text-xs font-medium text-slate-700 mb-1.5">
+                      Mobile Money Number
+                    </label>
+                    <div className="flex">
+                      {payoutSelectedCountry?.calling_code && (
+                        <span className="inline-flex items-center px-3 text-xs font-mono font-semibold text-slate-700 bg-slate-100 border border-r-0 border-slate-300 rounded-l-lg">
+                          {payoutSelectedCountry.calling_code}
+                        </span>
+                      )}
+                      <input
+                        id="po-momo-phone"
+                        type="tel"
+                        required
+                        value={payoutMaskedAcc}
+                        onChange={(e) => setPayoutMaskedAcc(e.target.value)}
+                        placeholder={
+                          payoutSelectedCountry?.calling_code
+                            ? `Local or ${payoutSelectedCountry.calling_code} number`
+                            : 'Recipient wallet phone number'
+                        }
+                        className={`w-full px-3.5 py-2.5 min-h-[44px] text-sm font-mono border border-slate-300 ${
+                          payoutSelectedCountry?.calling_code ? 'rounded-r-lg' : 'rounded-lg'
+                        }`}
+                      />
+                    </div>
+                    {payoutMomoResolveError ? (
+                      <p data-testid="biz-momo-resolve-error" className="text-[11px] text-red-600 mt-1">
+                        {payoutMomoResolveError}
+                      </p>
+                    ) : payoutMomoResolution ? (
+                      <p
+                        data-testid="biz-momo-resolve-hint"
+                        className={`text-[11px] mt-1 ${
+                          payoutMomoResolution.confidence === 'prefix_match'
+                            ? 'text-emerald-700'
+                            : 'text-slate-500'
+                        }`}
+                      >
+                        {payoutMomoResolution.confidence === 'prefix_match' && payoutMomoResolution.matches.length > 0
+                          ? `Prefix ${payoutMomoResolution.matched_prefix} matches ${payoutMomoResolution.matches.map((m) => m.name).join(' / ')} (${payoutMomoResolution.country_name})`
+                          : `Valid ${payoutMomoResolution.country_name} number (${payoutMomoResolution.normalized_phone})`}
+                      </p>
+                    ) : null}
+                  </div>
+                </>
+              )}
+
+              <div>
+                <label htmlFor="po-dest-name" className="block text-xs font-medium text-slate-700 mb-1.5">
+                  Recipient / Beneficiary Name
                 </label>
                 <input
-                  id="po-bank"
+                  id="po-dest-name"
                   type="text"
-                  value={payoutProvider}
-                  onChange={(e) => setPayoutProvider(e.target.value)}
+                  required
+                  value={payoutDestName}
+                  onChange={(e) => setPayoutDestName(e.target.value)}
+                  placeholder="Recipient full name or business entity"
                   className="w-full px-3.5 py-2.5 min-h-[44px] text-sm border border-slate-300 rounded-lg"
                 />
               </div>
+
               <button
                 type="submit"
                 disabled={submitting || !perms.canInitiatePayout}
@@ -3666,28 +4766,177 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
         <form onSubmit={handleSaveBusinessSettings} className="space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <div className="p-6 bg-white rounded-2xl border border-slate-200 space-y-4">
-              <h2 className="text-base font-semibold text-slate-900">Company Profile</h2>
+              <div className="flex items-center justify-between">
+                <h2 className="text-base font-semibold text-slate-900">Company Profile</h2>
+                <span className="text-xs font-mono text-slate-400">
+                  {business.registrationNumber}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label htmlFor="biz-display-name" className="block text-xs font-medium text-slate-700 mb-1.5">
+                    Business Name
+                  </label>
+                  <input
+                    id="biz-display-name"
+                    data-testid="settings-biz-name"
+                    type="text"
+                    value={bizDisplayName}
+                    onChange={(e) => setBizDisplayName(e.target.value)}
+                    disabled={!perms.canChangePayoutDestination}
+                    className="w-full px-3.5 py-2.5 min-h-[44px] text-sm border border-slate-300 rounded-lg disabled:bg-slate-50"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="biz-industry" className="block text-xs font-medium text-slate-700 mb-1.5">
+                    Industry
+                  </label>
+                  <select
+                    id="biz-industry"
+                    data-testid="settings-biz-industry"
+                    value={bizIndustry}
+                    onChange={(e) => setBizIndustry(e.target.value)}
+                    disabled={!perms.canChangePayoutDestination}
+                    className="w-full px-3.5 py-2.5 min-h-[44px] text-sm bg-white border border-slate-300 rounded-lg disabled:bg-slate-50"
+                  >
+                    {BUSINESS_INDUSTRY_OPTIONS.map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label htmlFor="biz-annual-revenue" className="block text-xs font-medium text-slate-700 mb-1.5">
+                    Annual Business Revenue
+                  </label>
+                  <select
+                    id="biz-annual-revenue"
+                    data-testid="settings-biz-annual-revenue"
+                    value={bizAnnualRevenue}
+                    onChange={(e) => setBizAnnualRevenue(e.target.value)}
+                    disabled={!perms.canChangePayoutDestination}
+                    className="w-full px-3.5 py-2.5 min-h-[44px] text-sm bg-white border border-slate-300 rounded-lg disabled:bg-slate-50"
+                  >
+                    <option value="">Select annual revenue</option>
+                    {BUSINESS_ANNUAL_REVENUE_OPTIONS.map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="biz-employee-count" className="block text-xs font-medium text-slate-700 mb-1.5">
+                    Number of Employees
+                  </label>
+                  <select
+                    id="biz-employee-count"
+                    data-testid="settings-biz-employee-count"
+                    value={bizEmployeeCount}
+                    onChange={(e) => setBizEmployeeCount(e.target.value)}
+                    disabled={!perms.canChangePayoutDestination}
+                    className="w-full px-3.5 py-2.5 min-h-[44px] text-sm bg-white border border-slate-300 rounded-lg disabled:bg-slate-50"
+                  >
+                    <option value="">Select number of employees</option>
+                    {BUSINESS_EMPLOYEE_COUNT_OPTIONS.map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
               <div>
-                <label htmlFor="biz-display-name" className="block text-xs font-medium text-slate-700 mb-1.5">
-                  Business Display Name
+                <label htmlFor="biz-website-url" className="block text-xs font-medium text-slate-700 mb-1.5">
+                  Website URL
                 </label>
                 <input
-                  id="biz-display-name"
-                  type="text"
-                  value={bizDisplayName}
-                  onChange={(e) => setBizDisplayName(e.target.value)}
+                  id="biz-website-url"
+                  data-testid="settings-biz-website-url"
+                  type="url"
+                  value={bizWebsiteUrl}
+                  onChange={(e) => setBizWebsiteUrl(e.target.value)}
                   disabled={!perms.canChangePayoutDestination}
+                  placeholder="https://yourbusiness.com"
                   className="w-full px-3.5 py-2.5 min-h-[44px] text-sm border border-slate-300 rounded-lg disabled:bg-slate-50"
                 />
               </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1.5">Legal Entity</label>
-                <input
-                  type="text"
-                  disabled
-                  value={`${business.legalEntityName} (${business.registrationNumber})`}
-                  className="w-full px-3.5 py-2.5 min-h-[44px] text-sm bg-slate-50 text-slate-600 border border-slate-200 rounded-lg"
-                />
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="block text-xs font-medium text-slate-700">Social Media Links</span>
+                  {perms.canChangePayoutDestination && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setBizSocialLinks((prev) => [...prev, { platform: 'Instagram', url: '' }])
+                      }
+                      className="text-xs font-semibold text-blue-600 hover:text-blue-700"
+                    >
+                      + Add link
+                    </button>
+                  )}
+                </div>
+                {bizSocialLinks.length === 0 ? (
+                  <p className="text-xs text-slate-400">No social media links configured.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {bizSocialLinks.map((item, idx) => (
+                      <div key={idx} className="flex gap-2">
+                        <select
+                          aria-label={`Social media platform ${idx + 1}`}
+                          value={item.platform}
+                          disabled={!perms.canChangePayoutDestination}
+                          onChange={(e) =>
+                            setBizSocialLinks((prev) =>
+                              prev.map((row, i) =>
+                                i === idx
+                                  ? { ...row, platform: e.target.value as BusinessSocialPlatform }
+                                  : row
+                              )
+                            )
+                          }
+                          className="w-32 px-2.5 py-2 text-xs bg-white border border-slate-300 rounded-lg disabled:bg-slate-50"
+                        >
+                          {BUSINESS_SOCIAL_PLATFORMS.map((p) => (
+                            <option key={p} value={p}>
+                              {p}
+                            </option>
+                          ))}
+                        </select>
+                        <input
+                          type="url"
+                          value={item.url}
+                          disabled={!perms.canChangePayoutDestination}
+                          onChange={(e) =>
+                            setBizSocialLinks((prev) =>
+                              prev.map((row, i) => (i === idx ? { ...row, url: e.target.value } : row))
+                            )
+                          }
+                          placeholder={`https://${item.platform.toLowerCase()}.com/...`}
+                          className="flex-1 px-3 py-2 text-xs border border-slate-300 rounded-lg disabled:bg-slate-50"
+                        />
+                        {perms.canChangePayoutDestination && (
+                          <button
+                            type="button"
+                            aria-label="Remove social link"
+                            onClick={() =>
+                              setBizSocialLinks((prev) => prev.filter((_, i) => i !== idx))
+                            }
+                            className="px-2.5 py-2 text-slate-400 hover:text-red-600 border border-slate-200 rounded-lg"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
 

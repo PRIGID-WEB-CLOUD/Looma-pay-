@@ -218,7 +218,9 @@ test('HTTP integration: unified payment engine handles looma_commerce (no duplic
       password: 'StrongPassword123!',
       defaultCurrency: 'GHS',
       businessName: `Unified Commerce Merchant ${suffix}`,
-      industry: 'Retail',
+      industry: 'Retail & Commerce',
+      annualRevenue: '$100,000–$499,999',
+      employeeCount: '6–10',
     });
     const snap = loomaPayPlatform.runAsUser(bizReg.user.id, () =>
       loomaPayPlatform.getFullPlatformSnapshot({ scopeForUser: true })

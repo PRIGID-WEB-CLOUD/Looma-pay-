@@ -191,6 +191,25 @@ export function normalizePhoneForProvider(phone, countryCode, providerId, fieldN
   }
 }
 
+export function assertBankAccountIdentifier(accountOrIban, providerId, fieldName = "accountNumber") {
+  if (typeof accountOrIban !== "string" || !accountOrIban.trim()) {
+    throw new ConnectorValidationError(
+      providerId,
+      `${fieldName} must be a non-empty bank account number or IBAN.`,
+      fieldName
+    );
+  }
+  const normalized = accountOrIban.trim().replace(/[\s-]/g, "").toUpperCase();
+  if (!/^[A-Z0-9]{6,34}$/.test(normalized)) {
+    throw new ConnectorValidationError(
+      providerId,
+      `${fieldName} must be a valid 6-34 character alphanumeric bank account number or IBAN.`,
+      fieldName
+    );
+  }
+  return normalized;
+}
+
 export function getHeaderCaseInsensitive(headers, name) {
   if (!headers || typeof headers !== "object") return null;
   const target = name.toLowerCase();

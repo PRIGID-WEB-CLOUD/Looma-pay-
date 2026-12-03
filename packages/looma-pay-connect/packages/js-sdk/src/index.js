@@ -40,22 +40,35 @@ export const SUPPORTED_OPERATIONS = Object.freeze([
   "refund",
 ]);
 
-const packageDataRoot = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  "../../../data"
-);
+const rawMetaUrl = typeof import.meta !== "undefined" ? import.meta.url : undefined;
+const packageDataRoot =
+  typeof rawMetaUrl === "string" && rawMetaUrl.startsWith("file://")
+    ? path.resolve(path.dirname(fileURLToPath(rawMetaUrl)), "../../../data")
+    : path.resolve(
+        typeof process !== "undefined" && typeof process.cwd === "function" ? process.cwd() : "/",
+        "data"
+      );
+
+let inMemoryDataset = null;
+
+export function registerDirectoryDataset(dataset) {
+  inMemoryDataset = dataset && typeof dataset === "object" ? dataset : null;
+}
 
 function getDataRoot() {
-  if (process.env.AFRICA_BANK_DATA_ROOT) {
+  if (typeof process !== "undefined" && process.env?.AFRICA_BANK_DATA_ROOT) {
     return path.resolve(process.env.AFRICA_BANK_DATA_ROOT);
   }
 
-  if (fs.existsSync(packageDataRoot)) {
+  if (typeof fs?.existsSync === "function" && fs.existsSync(packageDataRoot)) {
     return packageDataRoot;
   }
 
-  const cwdData = path.resolve(process.cwd(), "data");
-  if (fs.existsSync(cwdData)) {
+  const cwdData = path.resolve(
+    typeof process !== "undefined" && typeof process.cwd === "function" ? process.cwd() : "/",
+    "data"
+  );
+  if (typeof fs?.existsSync === "function" && fs.existsSync(cwdData)) {
     return cwdData;
   }
 
@@ -83,6 +96,26 @@ function resolveDataPath(...segments) {
 }
 
 function readJson(...segments) {
+  if (inMemoryDataset) {
+    if (segments.length === 1 && segments[0] === "index.json") {
+      return { countries: inMemoryDataset.countries };
+    }
+    if (segments.length === 1 && segments[0] === "brands.json") {
+      return { brands: inMemoryDataset.brands };
+    }
+    if (segments.length === 2) {
+      const [countryCode, file] = segments;
+      if (file === "metadata.json" && inMemoryDataset.metadataByCountry?.[countryCode]) {
+        return inMemoryDataset.metadataByCountry[countryCode];
+      }
+      if (file === "banks.json") {
+        return { country: countryCode, banks: inMemoryDataset.banksByCountry?.[countryCode] ?? [] };
+      }
+      if (file === "mobile-money.json" && inMemoryDataset.mobileMoneyByCountry?.[countryCode]) {
+        return inMemoryDataset.mobileMoneyByCountry[countryCode];
+      }
+    }
+  }
   const target = resolveDataPath(...segments);
   return JSON.parse(fs.readFileSync(target, "utf8"));
 }
@@ -138,12 +171,18 @@ export function getCountryMetadata(countryCode) {
 
 export function hasBanksDataset(countryCode) {
   const entry = assertSupportedCountry(countryCode);
+  if (inMemoryDataset) {
+    return Array.isArray(inMemoryDataset.banksByCountry?.[entry.code]) && inMemoryDataset.banksByCountry[entry.code].length > 0;
+  }
   const banksPath = resolveDataPath(entry.code, "banks.json");
   return fs.existsSync(banksPath);
 }
 
 export function getBanksByCountry(countryCode) {
   const entry = assertSupportedCountry(countryCode);
+  if (inMemoryDataset) {
+    return inMemoryDataset.banksByCountry?.[entry.code] ?? [];
+  }
   const banksPath = resolveDataPath(entry.code, "banks.json");
   if (!fs.existsSync(banksPath)) {
     return [];
@@ -180,6 +219,134 @@ export function getBanksByCountryWithLogos(countryCode, options = {}) {
   const brandsBySlug = options.brandsBySlug ?? getBrandsIndex();
   return getBanksByCountry(countryCode).map((bank) =>
     enrichBankWithLogo(bank, { ...options, brandsBySlug })
+  );
+}
+
+export function getBankProviderId(countryCode, bankOrSlug) {
+  const code = normalizeCountryCode(countryCode).toLowerCase();
+  const slug =
+    typeof bankOrSlug === "string"
+      ? bankOrSlug.trim().toLowerCase()
+      : typeof bankOrSlug?.slug === "string"
+        ? bankOrSlug.slug.trim().toLowerCase()
+        : "";
+  if (!slug) {
+    throw createDirectoryError("INVALID_PROVIDER_ID", "Bank slug must be a non-empty string.");
+  }
+  if (slug.startsWith(`${code}-bank-`)) {
+    return slug;
+  }
+  return `${code}-bank-${slug}`;
+}
+
+function normalizeBankProviderRecord(bank, countryEntry, brandsBySlug) {
+  const enriched = enrichBankWithLogo(bank, { clientId: null, brandsBySlug });
+  const id = getBankProviderId(countryEntry.code, bank.slug);
+  const currencies =
+    Array.isArray(countryEntry.currencies) && countryEntry.currencies.length > 0
+      ? [...countryEntry.currencies]
+      : [countryEntry.currency];
+
+  return {
+    id,
+    provider_type: "bank",
+    name: bank.name,
+    short_name: bank.short_name || bank.name,
+    slug: bank.slug,
+    code: bank.code,
+    country: countryEntry.code,
+    country_name: countryEntry.name,
+    currency: countryEntry.currency,
+    supported_currencies: currencies,
+    type: bank.type || "commercial",
+    brand_slug: bank.brand_slug ?? null,
+    brand_domain: enriched.brand_domain ?? null,
+    website: bank.website ?? (enriched.brand_domain ? `https://${enriched.brand_domain}` : null),
+    ussd: bank.ussd ?? null,
+    aliases: Array.isArray(bank.aliases) ? [...bank.aliases] : [],
+    integration_status: "connector_built",
+  };
+}
+
+export function getBankProviders(options = {}) {
+  const { country = null, brand_slug = null, type = null, search = null } = options;
+  const brandsBySlug = getBrandsIndex();
+  const countries =
+    country !== null ? [assertSupportedCountry(country)] : getSupportedCountries();
+
+  let providers = [];
+  for (const entry of countries) {
+    const banks = getBanksByCountry(entry.code);
+    for (const bank of banks) {
+      providers.push(normalizeBankProviderRecord(bank, entry, brandsBySlug));
+    }
+  }
+
+  if (brand_slug !== null && typeof brand_slug === "string" && brand_slug.trim()) {
+    const targetBrand = brand_slug.trim().toLowerCase();
+    providers = providers.filter((p) => (p.brand_slug || "").toLowerCase() === targetBrand);
+  }
+
+  if (type !== null && typeof type === "string" && type.trim()) {
+    const targetType = type.trim().toLowerCase();
+    providers = providers.filter((p) => (p.type || "").toLowerCase() === targetType);
+  }
+
+  if (typeof search === "string" && search.trim()) {
+    const q = search.trim().toLowerCase();
+    providers = providers.filter(
+      (p) =>
+        p.id.toLowerCase().includes(q) ||
+        p.slug.toLowerCase().includes(q) ||
+        p.name.toLowerCase().includes(q) ||
+        p.short_name.toLowerCase().includes(q) ||
+        p.code.toLowerCase().includes(q) ||
+        (p.brand_slug && p.brand_slug.toLowerCase().includes(q)) ||
+        (Array.isArray(p.aliases) && p.aliases.some((a) => a.toLowerCase().includes(q)))
+    );
+  }
+
+  return providers;
+}
+
+export function getBankProvider(countryOrBankId, bankIdOrSlugOrCode = null) {
+  if (typeof countryOrBankId !== "string" || !countryOrBankId.trim()) {
+    throw createDirectoryError("INVALID_PROVIDER_ID", "Bank identifier must be a non-empty string.");
+  }
+
+  if (bankIdOrSlugOrCode !== null && bankIdOrSlugOrCode !== undefined) {
+    const entry = assertSupportedCountry(countryOrBankId);
+    const target = String(bankIdOrSlugOrCode).trim().toLowerCase();
+    if (!target) {
+      throw createDirectoryError("INVALID_PROVIDER_ID", "Bank identifier must be a non-empty string.");
+    }
+    const providers = getBankProviders({ country: entry.code });
+    return (
+      providers.find(
+        (p) =>
+          p.id.toLowerCase() === target ||
+          p.slug.toLowerCase() === target ||
+          p.code.toLowerCase() === target ||
+          (Array.isArray(p.aliases) && p.aliases.some((a) => a.toLowerCase() === target))
+      ) ?? null
+    );
+  }
+
+  const normalized = countryOrBankId.trim().toLowerCase();
+  const prefixMatch = /^([a-z]{2})-bank-([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(normalized);
+  if (prefixMatch) {
+    const countryCode = prefixMatch[1].toUpperCase();
+    const supported = getSupportedCountries().some((c) => c.code === countryCode);
+    if (!supported) return null;
+    const providers = getBankProviders({ country: countryCode });
+    return providers.find((p) => p.id === normalized) ?? null;
+  }
+
+  const allProviders = getBankProviders();
+  return (
+    allProviders.find(
+      (p) => p.id === normalized || p.slug.toLowerCase() === normalized
+    ) ?? null
   );
 }
 

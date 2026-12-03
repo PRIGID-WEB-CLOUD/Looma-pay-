@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { PlatformSnapshot } from '../types';
-import { apiFetch } from '../utils/api';
+import { apiFetch, readApiJson } from '../utils/api';
 import {
   Repeat,
   Package,
@@ -84,7 +84,7 @@ export const BusinessSubscriptionsView: React.FC<BusinessSubscriptionsViewProps>
           priceDisplay: priceDisplay.trim(),
         }),
       });
-      const data = await res.json();
+      const data = await readApiJson(res);
       if (!res.ok) throw new Error(data.error || 'Could not create product.');
       if (data.snapshot) onRefreshSnapshot(data.snapshot);
       setName('');
@@ -119,7 +119,7 @@ export const BusinessSubscriptionsView: React.FC<BusinessSubscriptionsViewProps>
           }),
         }
       );
-      const data = await res.json();
+      const data = await readApiJson(res);
       if (!res.ok) throw new Error(data.error || 'Could not update product.');
       if (data.snapshot) onRefreshSnapshot(data.snapshot);
       setEditingId(null);
@@ -143,7 +143,7 @@ export const BusinessSubscriptionsView: React.FC<BusinessSubscriptionsViewProps>
           body: JSON.stringify({ active: nextActive }),
         }
       );
-      const data = await res.json();
+      const data = await readApiJson(res);
       if (!res.ok) throw new Error(data.error || 'Could not update product status.');
       if (data.snapshot) onRefreshSnapshot(data.snapshot);
       onFeedback({
@@ -165,7 +165,7 @@ export const BusinessSubscriptionsView: React.FC<BusinessSubscriptionsViewProps>
         `/v1/businesses/${encodeURIComponent(businessId)}/products/${encodeURIComponent(productId)}`,
         { method: 'DELETE' }
       );
-      const data = await res.json();
+      const data = await readApiJson(res);
       if (!res.ok) throw new Error(data.error || 'Could not delete product.');
       if (data.snapshot) onRefreshSnapshot(data.snapshot);
       setConfirmDeleteId(null);
@@ -189,7 +189,7 @@ export const BusinessSubscriptionsView: React.FC<BusinessSubscriptionsViewProps>
           productId,
         }),
       });
-      const data = await res.json();
+      const data = await readApiJson(res);
       if (!res.ok) throw new Error(data.error || 'Could not create checkout for product.');
       if (data.snapshot) onRefreshSnapshot(data.snapshot);
       onFeedback({
@@ -215,7 +215,7 @@ export const BusinessSubscriptionsView: React.FC<BusinessSubscriptionsViewProps>
           defaultCheckoutProductId: productId,
         }),
       });
-      const data = await res.json();
+      const data = await readApiJson(res);
       if (!res.ok) throw new Error(data.error || 'Could not link product to checkout form.');
       if (data.snapshot) onRefreshSnapshot(data.snapshot);
       onFeedback({

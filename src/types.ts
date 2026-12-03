@@ -203,10 +203,19 @@ export interface PlatformSnapshot {
   }[];
   businesses: {
     id: string;
+    ownerUserId?: string;
     legalEntityName: string;
     registrationNumber: string;
     tin: string;
     displayName: string;
+    industry?: string;
+    annualRevenue?: string;
+    employeeCount?: string;
+    websiteUrl?: string;
+    socialLinks?: {
+      platform: 'Facebook' | 'Instagram' | 'LinkedIn' | 'TikTok' | 'X';
+      url: string;
+    }[];
     checkoutBrandName?: string;
     paymentLinkBrandName?: string;
     checkoutIcon?: string;

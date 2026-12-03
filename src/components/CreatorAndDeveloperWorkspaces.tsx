@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { PlatformSnapshot } from '../types';
-import { apiFetch } from '../utils/api';
+import { apiFetch, readApiJson } from '../utils/api';
 import { CheckCircle2, AlertCircle, Send, Play, Ban } from 'lucide-react';
 
 interface DeveloperProps {
@@ -159,7 +159,7 @@ export const DeveloperWorkspace: React.FC<DeveloperProps> = ({
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name: appName, description: appDesc }),
     });
-    const data = await res.json();
+    const data = await readApiJson(res);
     if (res.ok) {
       onRefreshSnapshot(data.snapshot);
       setSelectedAppId(data.app.id);
@@ -173,7 +173,7 @@ export const DeveloperWorkspace: React.FC<DeveloperProps> = ({
 
   async function handleToggleApp(appId: string) {
     const res = await apiFetch(`/v1/developers/apps/${appId}/toggle`, { method: 'POST' });
-    const data = await res.json();
+    const data = await readApiJson(res);
     if (res.ok) {
       onRefreshSnapshot(data.snapshot);
       setFeedback({ type: 'success', message: `${data.app.name} is now ${data.app.status}.` });
@@ -190,7 +190,7 @@ export const DeveloperWorkspace: React.FC<DeveloperProps> = ({
         scopes: selectedScopes.length > 0 ? selectedScopes : ['payment_intents:read'],
       }),
     });
-    const data = await res.json();
+    const data = await readApiJson(res);
     if (res.ok) {
       onRefreshSnapshot(data.snapshot);
       setNewlyGeneratedKey(data.rawSecretOnce);
@@ -203,7 +203,7 @@ export const DeveloperWorkspace: React.FC<DeveloperProps> = ({
 
   async function handleRevokeApiKey(keyId: string) {
     const res = await apiFetch(`/v1/developers/api-keys/${keyId}/revoke`, { method: 'POST' });
-    const data = await res.json();
+    const data = await readApiJson(res);
     if (res.ok) {
       onRefreshSnapshot(data.snapshot);
       setFeedback({ type: 'success', message: `Revoked API key ${data.key.maskedKey}.` });
@@ -223,7 +223,7 @@ export const DeveloperWorkspace: React.FC<DeveloperProps> = ({
         subscribedEvents: ['payment.created', 'payment.succeeded', 'transfer.completed', 'refund.completed'],
       }),
     });
-    const data = await res.json();
+    const data = await readApiJson(res);
     if (res.ok) {
       onRefreshSnapshot(data.snapshot);
       setFeedback({ type: 'success', message: `Added webhook endpoint ${data.endpoint.url}.` });
@@ -236,7 +236,7 @@ export const DeveloperWorkspace: React.FC<DeveloperProps> = ({
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ eventType: 'payment.succeeded' }),
     });
-    const data = await res.json();
+    const data = await readApiJson(res);
     if (res.ok) {
       onRefreshSnapshot(data.snapshot);
       setFeedback({
@@ -248,7 +248,7 @@ export const DeveloperWorkspace: React.FC<DeveloperProps> = ({
 
   async function handleTrySandboxEndpoint(path: string) {
     const res = await apiFetch(path);
-    const json = await res.json();
+    const json = await readApiJson(res);
     setSandboxResponse({
       endpoint: `GET ${path} (HTTP ${res.status})`,
       body: JSON.stringify(json, null, 2).slice(0, 1400),

@@ -422,6 +422,9 @@ test('OAuth 2.0 Connect Client full CRUD: create, read/list, update fields & sco
     password: 'Password123!',
     accountType: 'BUSINESS',
     businessName: 'Other Storefront Ltd',
+    industry: 'Retail & Commerce',
+    annualRevenue: '$10,000–$49,999',
+    employeeCount: '2–5',
   });
   const otherBizId = otherAuth.business!.id;
   assert.throws(

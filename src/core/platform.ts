@@ -69,6 +69,33 @@ import {
   CustomerIdentityRecord,
   validateAndNormalizeCheckoutHandoff,
 } from './checkoutHandoff';
+import {
+  BUSINESS_ANNUAL_REVENUE_OPTIONS,
+  BUSINESS_EMPLOYEE_COUNT_OPTIONS,
+  BUSINESS_INDUSTRY_OPTIONS,
+  BUSINESS_SOCIAL_PLATFORMS,
+  BusinessAnnualRevenueOption,
+  BusinessEmployeeCountOption,
+  BusinessIndustryOption,
+  BusinessOnboardingInput,
+  BusinessSocialLink,
+  validateAndNormalizeSocialLinks,
+  validateAndNormalizeWebsiteUrl,
+  validateBusinessOnboardingInput,
+} from './businessOnboarding';
+
+export {
+  BUSINESS_ANNUAL_REVENUE_OPTIONS,
+  BUSINESS_EMPLOYEE_COUNT_OPTIONS,
+  BUSINESS_INDUSTRY_OPTIONS,
+  BUSINESS_SOCIAL_PLATFORMS,
+};
+export type {
+  BusinessAnnualRevenueOption,
+  BusinessEmployeeCountOption,
+  BusinessIndustryOption,
+  BusinessSocialLink,
+};
 
 export interface OAuthConnectClientRecord {
   id: string;
@@ -341,10 +368,16 @@ export interface TransactionRecord {
 
 export interface BusinessProfile {
   id: string;
+  ownerUserId?: string;
   legalEntityName: string;
   registrationNumber: string;
   tin: string;
   displayName: string;
+  industry?: BusinessIndustryOption;
+  annualRevenue?: BusinessAnnualRevenueOption;
+  employeeCount?: BusinessEmployeeCountOption;
+  websiteUrl?: string;
+  socialLinks?: BusinessSocialLink[];
   checkoutBrandName?: string;
   paymentLinkBrandName?: string;
   checkoutIcon?: string;
@@ -2325,19 +2358,137 @@ export class LoomaPayPlatformService {
     return { user, token };
   }
 
+  public findBusinessByOwnerUserId(userId: string): BusinessProfile | undefined {
+    for (const biz of this.businesses.values()) {
+      if (
+        biz.ownerUserId === userId ||
+        biz.members.some((m) => m.userId === userId && m.role === 'OWNER' && m.status === 'ACTIVE')
+      ) {
+        return biz;
+      }
+    }
+    return undefined;
+  }
+
+  public upsertBusinessOnboardingProfile(params: {
+    userId: string;
+    onboarding: BusinessOnboardingInput;
+    countryCode?: string;
+    defaultCurrency?: CurrencyCode;
+  }): BusinessProfile {
+    const user = this.users.get(params.userId);
+    if (!user) {
+      throw new Error('Authenticated user account not found.');
+    }
+    if (user.accountType !== 'BUSINESS') {
+      throw new Error('Business profile information can only be saved for Business accounts.');
+    }
+
+    const validated = validateBusinessOnboardingInput(params.onboarding);
+    const existingBiz = this.findBusinessByOwnerUserId(user.id);
+    if (existingBiz) {
+      existingBiz.ownerUserId = user.id;
+      existingBiz.legalEntityName = validated.businessName;
+      existingBiz.displayName = validated.businessName;
+      existingBiz.industry = validated.industry;
+      existingBiz.mcc = validated.industry;
+      existingBiz.annualRevenue = validated.annualRevenue;
+      existingBiz.employeeCount = validated.employeeCount;
+      existingBiz.websiteUrl = validated.websiteUrl;
+      existingBiz.socialLinks = validated.socialLinks;
+      return existingBiz;
+    }
+
+    const profile = this.profiles.get(user.id);
+    const currency: CurrencyCode = params.defaultCurrency || profile?.defaultCurrency || 'USD';
+    const resolvedCountryCode = params.countryCode || user.countryCode || 'US';
+    const now = new Date().toISOString();
+    const bizId = `biz_${crypto.randomBytes(5).toString('hex')}`;
+
+    const createdBusiness: BusinessProfile = {
+      id: bizId,
+      ownerUserId: user.id,
+      legalEntityName: validated.businessName,
+      registrationNumber: `REG-${crypto.randomBytes(3).toString('hex').toUpperCase()}`,
+      tin: `TIN-${crypto.randomBytes(3).toString('hex').toUpperCase()}`,
+      displayName: validated.businessName,
+      industry: validated.industry,
+      annualRevenue: validated.annualRevenue,
+      employeeCount: validated.employeeCount,
+      ...(validated.websiteUrl ? { websiteUrl: validated.websiteUrl } : {}),
+      socialLinks: validated.socialLinks,
+      defaultExpiresInMinutes: 60,
+      supportedPaymentMethods: [...ALL_CHECKOUT_PAYMENT_RAILS],
+      checkoutCustomerFields: [...DEFAULT_CHECKOUT_CUSTOMER_FIELDS],
+      mobileCheckoutLayout: '3in1',
+      mcc: validated.industry,
+      countryCode: resolvedCountryCode,
+      defaultCurrency: currency,
+      kybStatus: 'APPROVED',
+      status: 'ACTIVE',
+      dualApprovalThresholdMinor: currency === 'GHS' ? '500000' : '100000',
+      payoutDestinationVerified: true,
+      payoutDestinationBank: '',
+      payoutDestinationAccountMasked: '',
+      contactEmail: user.email,
+      ...(user.phone ? { contactPhone: user.phone } : {}),
+      members: [
+        {
+          id: `mem_${crypto.randomBytes(4).toString('hex')}`,
+          userId: user.id,
+          fullName: user.fullName,
+          email: user.email,
+          role: 'OWNER',
+          status: 'ACTIVE',
+        },
+      ],
+      createdAt: now,
+    };
+    this.businesses.set(bizId, createdBusiness);
+
+    const hasBusinessAccount = Array.from(this.accounts.values()).some(
+      (a) => a.ownerType === 'BUSINESS' && a.ownerId === bizId
+    );
+    if (!hasBusinessAccount) {
+      this.createFinancialAccountInternal({
+        ownerType: 'BUSINESS',
+        ownerId: bizId,
+        accountType: 'MERCHANT',
+        currency,
+        label: `${validated.businessName} Operating Account (${currency})`,
+        ledgerCode: `2200-MERCHANT-${bizId.slice(-6).toUpperCase()}-${currency}`,
+        singleTxLimitMinor: currency === 'GHS' ? 25000000n : 5000000n,
+        dailyLimitMinor: currency === 'GHS' ? 100000000n : 20000000n,
+      });
+    }
+
+    return createdBusiness;
+  }
+
   public registerAccount(params: {
     accountType: AccountCategory;
     fullName: string;
     email: string;
     password: string;
     phone?: string;
+    countryCode?: string;
     defaultCurrency?: CurrencyCode;
     businessName?: string;
     industry?: string;
+    annualRevenue?: string;
+    employeeCount?: string;
+    websiteUrl?: string;
+    socialLinks?: BusinessSocialLink[] | unknown;
   }): { user: PayUser; token: string; business?: BusinessProfile } {
     const accountType: AccountCategory = params.accountType;
     if (accountType !== 'PERSONAL' && accountType !== 'BUSINESS') {
       throw new Error('Please choose either a Personal or Business account type.');
+    }
+
+    const rawCountryCode =
+      typeof params.countryCode === 'string' ? params.countryCode.trim().toUpperCase() : '';
+    if (rawCountryCode && !/^[A-Z]{2}$/.test(rawCountryCode)) {
+      throw new Error('Country code must be a valid 2-letter ISO code.');
     }
 
     const fullName = (params.fullName || '').trim();
@@ -2363,13 +2514,35 @@ export class LoomaPayPlatformService {
       throw new Error('An account with this email already exists. Please sign in instead.');
     }
 
-    const businessName = (params.businessName || '').trim();
-    if (accountType === 'BUSINESS' && businessName.length < 2) {
-      throw new Error('Please enter your business name to create a Business account.');
-    }
+    // Validate all business onboarding inputs before creating any user or profile record
+    const validatedBusinessOnboarding =
+      accountType === 'BUSINESS'
+        ? validateBusinessOnboardingInput({
+            businessName: params.businessName,
+            industry: params.industry,
+            annualRevenue: params.annualRevenue,
+            employeeCount: params.employeeCount,
+            websiteUrl: params.websiteUrl,
+            socialLinks: params.socialLinks,
+          })
+        : undefined;
 
     const userId = `usr_${crypto.randomBytes(5).toString('hex')}`;
     const now = new Date().toISOString();
+
+    const resolvedCountryCode =
+      rawCountryCode ||
+      (currency === 'GHS'
+        ? 'GH'
+        : currency === 'NGN'
+        ? 'NG'
+        : currency === 'KES'
+        ? 'KE'
+        : currency === 'GBP'
+        ? 'GB'
+        : currency === 'EUR'
+        ? 'EU'
+        : 'US');
 
     const newUser: PayUser = {
       id: userId,
@@ -2377,7 +2550,7 @@ export class LoomaPayPlatformService {
       email,
       fullName,
       phone,
-      countryCode: currency === 'GHS' ? 'GH' : 'US',
+      countryCode: resolvedCountryCode,
       accountType,
       mfaEnabled: true,
       passkeyRegistered: false,
@@ -2398,7 +2571,7 @@ export class LoomaPayPlatformService {
       pepStatus: false,
       sanctionsClear: true,
       defaultCurrency: currency,
-      jurisdiction: currency === 'GHS' ? 'GH' : 'US',
+      jurisdiction: resolvedCountryCode,
       updatedAt: now,
     });
 
@@ -2415,50 +2588,12 @@ export class LoomaPayPlatformService {
         singleTxLimitMinor: currency === 'GHS' ? 2500000n : 500000n,
         dailyLimitMinor: currency === 'GHS' ? 10000000n : 2000000n,
       });
-    } else {
-      const bizId = `biz_${crypto.randomBytes(5).toString('hex')}`;
-      createdBusiness = {
-        id: bizId,
-        legalEntityName: businessName,
-        registrationNumber: `REG-${crypto.randomBytes(3).toString('hex').toUpperCase()}`,
-        tin: `TIN-${crypto.randomBytes(3).toString('hex').toUpperCase()}`,
-        displayName: businessName,
-        defaultExpiresInMinutes: 60,
-        supportedPaymentMethods: [...ALL_CHECKOUT_PAYMENT_RAILS],
-        checkoutCustomerFields: [...DEFAULT_CHECKOUT_CUSTOMER_FIELDS],
-        mobileCheckoutLayout: '3in1',
-        mcc: params.industry || '5999',
-        countryCode: currency === 'GHS' ? 'GH' : 'US',
+    } else if (validatedBusinessOnboarding) {
+      createdBusiness = this.upsertBusinessOnboardingProfile({
+        userId,
+        onboarding: validatedBusinessOnboarding,
+        countryCode: resolvedCountryCode,
         defaultCurrency: currency,
-        kybStatus: 'APPROVED',
-        status: 'ACTIVE',
-        dualApprovalThresholdMinor: currency === 'GHS' ? '500000' : '100000',
-        payoutDestinationVerified: true,
-        payoutDestinationBank: '',
-        payoutDestinationAccountMasked: '',
-        members: [
-          {
-            id: `mem_${crypto.randomBytes(4).toString('hex')}`,
-            userId,
-            fullName,
-            email,
-            role: 'OWNER',
-            status: 'ACTIVE',
-          },
-        ],
-        createdAt: now,
-      };
-      this.businesses.set(bizId, createdBusiness);
-
-      this.createFinancialAccountInternal({
-        ownerType: 'BUSINESS',
-        ownerId: bizId,
-        accountType: 'MERCHANT',
-        currency,
-        label: `${businessName} Operating Account (${currency})`,
-        ledgerCode: `2200-MERCHANT-${bizId.slice(-6).toUpperCase()}-${currency}`,
-        singleTxLimitMinor: currency === 'GHS' ? 25000000n : 5000000n,
-        dailyLimitMinor: currency === 'GHS' ? 100000000n : 20000000n,
       });
     }
 
@@ -2472,7 +2607,13 @@ export class LoomaPayPlatformService {
       action: 'LOOMA_ACCOUNT_REGISTERED',
       resourceType: 'USER',
       resourceId: userId,
-      details: { email, accountType, currency, businessName: createdBusiness?.displayName },
+      details: {
+        email,
+        accountType,
+        currency,
+        businessName: createdBusiness?.displayName,
+        industry: createdBusiness?.industry,
+      },
     });
 
     return { user: newUser, token, business: createdBusiness };
@@ -3598,7 +3739,7 @@ export class LoomaPayPlatformService {
 
     const intentSource: CheckoutSource = intent.checkoutSource || 'external_checkout';
     const isSkipCustomerForm = intentSource === 'looma_commerce' || intent.skipCustomerForm === true;
-    const intentIdentity: CustomerIdentityRecord = intent.customerIdentity || {
+    let intentIdentity: CustomerIdentityRecord = intent.customerIdentity || {
       model: 'guest_checkout',
       loomaUserId: null,
       customerId: null,
@@ -3750,24 +3891,77 @@ export class LoomaPayPlatformService {
     const clearingLedgerId = this.getSystemLedgerAccount('CLEARING_SIM', intent.currency);
     const feeRevenueLedgerId = this.getSystemLedgerAccount('FEE_REVENUE', intent.currency);
 
-    // If paid with LOOMA_WALLET by an authenticated user, debit their personal wallet in that currency; otherwise debit Partner Clearing
+    // If paid with LOOMA_WALLET, require a valid Looma Pay user account, authenticated session, matching currency wallet, and sufficient balance
     let debitLedgerId = clearingLedgerId;
     let sourceAccountId: string | undefined;
     let sourceAccountLabel = `Sandbox Provider Clearing (${params.paymentMethod})`;
 
-    if (params.paymentMethod === 'LOOMA_WALLET' && !params.useExternalClearing) {
+    if (params.paymentMethod === 'LOOMA_WALLET') {
+      const ident = (params.payerIdentifier || '').trim();
+      const identLower = ident.toLowerCase();
+      const identDigits = ident.replace(/[^0-9]/g, '');
+      const identTail = identDigits.replace(/^0+/, '');
+
+      const matchedUser = Array.from(this.users.values()).find((u) => {
+        if (u.email.trim().toLowerCase() === identLower) {
+          return true;
+        }
+        if (identTail.length >= 7) {
+          const userDigits = (u.phone || '').replace(/[^0-9]/g, '');
+          const userTail = userDigits.replace(/^0+/, '');
+          return (
+            userDigits === identDigits ||
+            (userTail.length >= 7 &&
+              (userTail === identTail || userDigits.endsWith(identTail) || identDigits.endsWith(userTail)))
+          );
+        }
+        return false;
+      });
+
+      if (!matchedUser) {
+        throw new Error(
+          `No Looma Pay account found for "${ident}". Transaction rejected — create a Looma account or choose Mobile Money or Card.`
+        );
+      }
+
+      if (params.useExternalClearing || matchedUser.id !== this.activeUserId) {
+        throw new Error(
+          'Sign in to your Looma Pay account to pay with Looma Wallet, or choose Mobile Money or Card.'
+        );
+      }
+
       const personalAcc = Array.from(this.accounts.values()).find(
         (a) =>
           a.ownerType === 'USER' &&
-          a.ownerId === this.activeUserId &&
+          a.ownerId === matchedUser.id &&
           a.currency === intent.currency &&
-          a.id !== merchantAcc.id
+          a.id !== merchantAcc.id &&
+          a.status === 'ACTIVE'
       );
-      if (personalAcc) {
-        debitLedgerId = personalAcc.ledgerAccountId;
-        sourceAccountId = personalAcc.id;
-        sourceAccountLabel = personalAcc.label;
+      if (!personalAcc) {
+        throw new Error(
+          `No active ${intent.currency} Looma Wallet found on your account. Transaction rejected.`
+        );
       }
+
+      const walletBalance = this.ledger.getAccountBalance(personalAcc.ledgerAccountId);
+      if (walletBalance.availableBalanceMinor < grossMinor) {
+        throw new Error(
+          `Insufficient available balance in your ${personalAcc.label} (${formatMoney(
+            createMoney(walletBalance.availableBalanceMinor, intent.currency)
+          )}) for this payment.`
+        );
+      }
+
+      debitLedgerId = personalAcc.ledgerAccountId;
+      sourceAccountId = personalAcc.id;
+      sourceAccountLabel = personalAcc.label;
+      intentIdentity = {
+        ...intentIdentity,
+        model: 'looma_account',
+        loomaUserId: matchedUser.id,
+      };
+      intent.customerIdentity = intentIdentity;
     }
 
     const txId = `tx_${crypto.randomBytes(6).toString('hex')}`;
@@ -5062,13 +5256,18 @@ export class LoomaPayPlatformService {
   public deletePaymentIntent(paymentIntentId: string): void {
     const { intent, actorRole } = this.assertCanManagePaymentIntent(paymentIntentId);
     const { user } = this.getCurrentUser();
+    this.syncCheckoutExpiration(intent);
 
     if (intent.isAccountDefault || intent.deletable === false) {
       throw new Error(
         'Account default checkouts cannot be deleted. You can modify its details at any time.'
       );
     }
-    if (intent.status !== 'REQUIRES_ACTION') {
+    if (
+      intent.status !== 'REQUIRES_ACTION' &&
+      intent.status !== 'EXPIRED' &&
+      intent.status !== 'CANCELLED'
+    ) {
       throw new Error('Completed or processed checkouts cannot be deleted. Issue a refund instead.');
     }
 
@@ -6886,6 +7085,35 @@ export class LoomaPayPlatformService {
     return found;
   }
 
+  public deleteDeveloperCheckoutForm(businessId: string, checkoutFormId: string): PaymentIntentRecord | null {
+    const found = this.findPaymentIntentByIdOrReference(checkoutFormId, businessId);
+    if (!found || found.merchantBusinessId !== businessId) return null;
+    this.syncCheckoutExpiration(found);
+
+    if (found.isAccountDefault || found.deletable === false) {
+      throw new Error('Account default checkouts cannot be deleted.');
+    }
+    if (
+      found.status !== 'REQUIRES_ACTION' &&
+      found.status !== 'EXPIRED' &&
+      found.status !== 'CANCELLED'
+    ) {
+      throw new Error('Completed or processed checkouts cannot be deleted. Issue a refund instead.');
+    }
+
+    this.paymentIntents.delete(found.id);
+    this.recordAudit({
+      actorId: 'api_secret_key',
+      actorName: 'Developer API Key',
+      actorRole: 'BUSINESS_API',
+      action: 'PAYMENT_INTENT_DELETED',
+      resourceType: 'PAYMENT_INTENT',
+      resourceId: found.id,
+      details: { businessId, orderReference: found.orderReference },
+    });
+    return found;
+  }
+
   public listDeveloperCheckoutSessions(
     businessId: string,
     filters?: { status?: string; limit?: number }
@@ -7185,6 +7413,8 @@ export class LoomaPayPlatformService {
     identifierLast4: string;
     currency: CurrencyCode;
     expiry?: string;
+    dialPrefix?: string;
+    bankRail?: string;
   }): PaymentMethodRecord {
     const { user } = this.getCurrentUser();
     const cleanLast4 = params.identifierLast4.replace(/[^0-9]/g, '').slice(-4);
@@ -7198,6 +7428,8 @@ export class LoomaPayPlatformService {
       identifierLast4: cleanLast4,
       currency: params.currency,
       expiry: params.expiry,
+      dialPrefix: params.dialPrefix,
+      bankRail: params.bankRail,
     });
 
     const id = `pm_${crypto.randomBytes(5).toString('hex')}`;
@@ -8142,6 +8374,11 @@ export class LoomaPayPlatformService {
   public updateBusinessSettings(params: {
     businessId: string;
     displayName?: string;
+    industry?: string;
+    annualRevenue?: string;
+    employeeCount?: string;
+    websiteUrl?: string | null;
+    socialLinks?: BusinessSocialLink[] | unknown;
     checkoutBrandName?: string;
     paymentLinkBrandName?: string;
     checkoutIcon?: string;
@@ -8182,8 +8419,38 @@ export class LoomaPayPlatformService {
     ]);
     const ALLOWED_ACCENTS = new Set(['slate', 'blue', 'emerald', 'indigo', 'amber', 'rose']);
 
-    if (params.displayName && params.displayName.trim()) {
-      biz.displayName = params.displayName.trim().slice(0, 80);
+    if (params.displayName !== undefined) {
+      const cleanedName = params.displayName.trim();
+      if (cleanedName.length < 2) {
+        throw new Error('Please enter your business or company name (minimum 2 characters).');
+      }
+      biz.displayName = cleanedName.slice(0, 80);
+      biz.legalEntityName = cleanedName.slice(0, 80);
+    }
+    if (
+      params.industry !== undefined ||
+      params.annualRevenue !== undefined ||
+      params.employeeCount !== undefined
+    ) {
+      const validatedProfile = validateBusinessOnboardingInput({
+        businessName: biz.displayName,
+        industry: params.industry ?? biz.industry ?? biz.mcc,
+        annualRevenue: params.annualRevenue ?? biz.annualRevenue,
+        employeeCount: params.employeeCount ?? biz.employeeCount,
+        websiteUrl: params.websiteUrl === undefined ? biz.websiteUrl : params.websiteUrl ?? '',
+        socialLinks: params.socialLinks === undefined ? biz.socialLinks : params.socialLinks,
+      });
+      biz.industry = validatedProfile.industry;
+      biz.mcc = validatedProfile.industry;
+      biz.annualRevenue = validatedProfile.annualRevenue;
+      biz.employeeCount = validatedProfile.employeeCount;
+    }
+    if (params.websiteUrl !== undefined) {
+      biz.websiteUrl =
+        params.websiteUrl === null ? undefined : validateAndNormalizeWebsiteUrl(params.websiteUrl, 'Website URL');
+    }
+    if (params.socialLinks !== undefined) {
+      biz.socialLinks = validateAndNormalizeSocialLinks(params.socialLinks);
     }
     if (typeof params.checkoutBrandName === 'string') {
       biz.checkoutBrandName = params.checkoutBrandName.trim().slice(0, 80) || undefined;

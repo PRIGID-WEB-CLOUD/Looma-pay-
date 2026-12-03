@@ -56,3 +56,25 @@ export async function apiFetch(input: string, init: RequestInit = {}): Promise<R
   return response;
 }
 
+export async function readApiJson<T = any>(res: Response): Promise<T> {
+  const raw = await res.text();
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    if (!res.ok) {
+      throw new Error(`Request failed with HTTP ${res.status}${res.statusText ? ` (${res.statusText})` : ''}.`);
+    }
+    return {} as T;
+  }
+  try {
+    return JSON.parse(trimmed) as T;
+  } catch {
+    const contentType = res.headers.get('content-type') || '';
+    if (contentType.includes('text/html') || trimmed.startsWith('<')) {
+      throw new Error(
+        `Server returned an HTML error page instead of JSON (HTTP ${res.status}). Please retry or verify the API endpoint.`
+      );
+    }
+    throw new Error(`Server returned an invalid non-JSON response (HTTP ${res.status}).`);
+  }
+}
+

@@ -30,6 +30,8 @@ test('PERSISTENCE: default service starts with zero dummy data and exportState -
     defaultCurrency: 'USD',
     businessName: 'Northstar Exports Ltd',
     industry: 'Retail & Commerce',
+    annualRevenue: '$500,000–$999,999',
+    employeeCount: '11–50',
   });
   const biz = source.getActiveBusiness(ownerAuth.user.id)!;
   assert.equal(biz.payoutDestinationBank, '');

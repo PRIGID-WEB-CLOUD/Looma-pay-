@@ -610,18 +610,49 @@ test('Public Hosted Checkout & Payment Link projections: resolve by slug/id, omi
   assert.equal('merchantBusinessId' in pubIntent, false);
 
   const kwamePersonalBefore = BigInt(service.getAccount('acc_personal_ghs_01').balance.availableMinor);
-  const confirmed = service.confirmPaymentIntent({
-    paymentIntentId: intent.id,
-    paymentMethod: 'LOOMA_WALLET',
-    payerIdentifier: 'guest@example.gh',
-    simulateOutcome: 'SUCCEED',
-    useExternalClearing: true,
-  });
-  assert.equal(confirmed.intent.status, 'SUCCEEDED');
-  // Unauthenticated public clearing must NOT debit Kwame's personal wallet
+  // Non-Looma user attempting LOOMA_WALLET must be rejected (no account found)
+  assert.throws(
+    () =>
+      service.confirmPaymentIntent({
+        paymentIntentId: intent.id,
+        paymentMethod: 'LOOMA_WALLET',
+        payerIdentifier: 'guest@example.gh',
+        simulateOutcome: 'SUCCEED',
+        useExternalClearing: true,
+      }),
+    /No Looma Pay account found/i
+  );
+  // Existing Looma user without authenticated session must sign in
+  assert.throws(
+    () =>
+      service.confirmPaymentIntent({
+        paymentIntentId: intent.id,
+        paymentMethod: 'LOOMA_WALLET',
+        payerIdentifier: 'esi.mansa@looma.com',
+        simulateOutcome: 'SUCCEED',
+        useExternalClearing: true,
+      }),
+    /Sign in to your Looma Pay account/i
+  );
   assert.equal(
     BigInt(service.getAccount('acc_personal_ghs_01').balance.availableMinor),
     kwamePersonalBefore
+  );
+
+  // Authenticated Looma user paying with LOOMA_WALLET succeeds and debits their GHS wallet
+  service.switchActiveUser('usr_esi_personal_05');
+  const esiBeforeWalletPay = BigInt(service.getAccount('acc_personal_esi_ghs').balance.availableMinor);
+  const confirmed = service.confirmPaymentIntent({
+    paymentIntentId: intent.id,
+    paymentMethod: 'LOOMA_WALLET',
+    payerIdentifier: 'esi.mansa@looma.com',
+    simulateOutcome: 'SUCCEED',
+    useExternalClearing: false,
+  });
+  assert.equal(confirmed.intent.status, 'SUCCEEDED');
+  assert.equal(
+    esiBeforeWalletPay - BigInt(service.getAccount('acc_personal_esi_ghs').balance.availableMinor),
+    15000n
   );
   assert.equal(service.ledger.verifyLedgerIntegrity().valid, true);
 });
@@ -874,6 +905,9 @@ test('ACCOUNT CHECKOUTS: Every Personal & Business account auto-provisions a uni
     password: 'StrongPassword2026!',
     defaultCurrency: 'GHS',
     businessName: 'Studio Accra Ltd',
+    industry: 'Professional Services',
+    annualRevenue: '$50,000–$99,999',
+    employeeCount: '2–5',
   });
   const bSnap = service.runAsUser(bReg.user.id, () =>
     service.getFullPlatformSnapshot({ scopeForUser: true })

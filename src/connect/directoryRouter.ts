@@ -1,31 +1,20 @@
 import { Router } from 'express';
-
 import {
-  getSupportedCountries,
-  getBanksByCountry,
+  getBankProviderId,
+  getBanksByCountryWithLogos,
   getMobileMoney,
+  getSupportedCountries,
+  isSupportedConnectCountry,
+  normalizeConnectCountryCode,
   resolveMobileMoneyByPhone,
-} from '../../packages/looma-pay-connect/packages/js-sdk/src/index.js';
-
+} from './directoryService.ts';
 import {
-  getConnectorProtocolDefinitions,
-  getImplementedConnectorIds,
-  listAvailableConnectorAdapters,
+  getBankConnectorAdapterProtocol,
+  hasBankConnectorAdapter,
 } from '../../packages/looma-pay-connect/packages/connectors/src/index.js';
+import { getConnectorDiscoverySummary } from './connectorRegistry.ts';
 
 export const connectDirectoryRouter = Router();
-
-function normalizeCountryCode(value: unknown): string | null {
-  if (typeof value !== 'string' || !/^[a-z]{2}$/i.test(value)) {
-    return null;
-  }
-
-  return value.toUpperCase();
-}
-
-function countryExists(code: string): boolean {
-  return getSupportedCountries().some((country) => country.code === code);
-}
 
 connectDirectoryRouter.get('/countries', (_req, res) => {
   try {
@@ -38,17 +27,27 @@ connectDirectoryRouter.get('/countries', (_req, res) => {
 
 connectDirectoryRouter.get('/countries/:code/banks', (req, res) => {
   try {
-    const code = normalizeCountryCode(req.params.code);
+    const code = normalizeConnectCountryCode(req.params.code);
 
     if (!code) {
       return res.status(400).json({ error: 'A valid two-letter country code is required.' });
     }
 
-    if (!countryExists(code)) {
+    if (!isSupportedConnectCountry(code)) {
       return res.status(404).json({ error: 'Country not found.' });
     }
 
-    const banks = getBanksByCountry(code);
+    const clientId =
+      typeof process !== 'undefined' && process.env?.BRANDFETCH_CLIENT_ID
+        ? process.env.BRANDFETCH_CLIENT_ID
+        : null;
+    const banks = getBanksByCountryWithLogos(code, { clientId }).map((bank) => ({
+      ...bank,
+      provider_id: getBankProviderId(code, bank.slug),
+      connector_protocol: getBankConnectorAdapterProtocol(bank),
+      connector_available: hasBankConnectorAdapter(bank),
+      integration_status: 'connector_built' as const,
+    }));
     return res.json({ country: code, count: banks.length, banks });
   } catch {
     return res.status(500).json({ error: 'Unable to load the country bank directory.' });
@@ -57,19 +56,23 @@ connectDirectoryRouter.get('/countries/:code/banks', (req, res) => {
 
 connectDirectoryRouter.get('/countries/:code/mobile-money', (req, res) => {
   try {
-    const code = normalizeCountryCode(req.params.code);
+    const code = normalizeConnectCountryCode(req.params.code);
 
     if (!code) {
       return res.status(400).json({ error: 'A valid two-letter country code is required.' });
     }
 
-    if (!countryExists(code)) {
+    if (!isSupportedConnectCountry(code)) {
       return res.status(404).json({ error: 'Country not found.' });
     }
 
     const directory = getMobileMoney(code);
     return res.json({
       country: code,
+      country_name: directory.country_name,
+      currencies: directory.currencies,
+      mobile_money_available: directory.mobile_money_available,
+      research_status: directory.research_status,
       count: directory.providers.length,
       providers: directory.providers,
     });
@@ -81,17 +84,22 @@ connectDirectoryRouter.get('/countries/:code/mobile-money', (req, res) => {
 connectDirectoryRouter.get('/mobile-money/resolve', (req, res) => {
   try {
     const phone = typeof req.query.phone === 'string' ? req.query.phone.trim() : '';
-    const country = req.query.country === undefined
-      ? null
-      : normalizeCountryCode(req.query.country);
+    const hasCountryParam = req.query.country !== undefined && String(req.query.country).trim() !== '';
+    const country = hasCountryParam ? normalizeConnectCountryCode(req.query.country) : null;
 
-    if (!phone) {
-      return res.status(400).json({ error: 'The phone query parameter is required.' });
+    if (!phone || phone.length > 32) {
+      return res.status(400).json({
+        error: phone.length > 32
+          ? 'Phone number exceeds maximum length.'
+          : 'The phone query parameter is required.',
+        code: 'INVALID_PHONE_NUMBER',
+      });
     }
 
-    if (req.query.country !== undefined && !country) {
+    if (hasCountryParam && !country) {
       return res.status(400).json({
         error: 'Country must be a valid two-letter country code.',
+        code: 'INVALID_COUNTRY_CODE',
       });
     }
 
@@ -102,8 +110,9 @@ connectDirectoryRouter.get('/mobile-money/resolve', (req, res) => {
 
     const status =
       code === 'COUNTRY_NOT_FOUND' ? 404 :
-      code === 'INVALID_PHONE_NUMBER' || code === 'COUNTRY_PHONE_MISMATCH' ? 400 :
-      500;
+      code === 'INVALID_PHONE_NUMBER' || code === 'COUNTRY_PHONE_MISMATCH' || code === 'INVALID_COUNTRY_CODE'
+        ? 400
+        : 500;
 
     return res.status(status).json({
       error: status === 500
@@ -116,16 +125,52 @@ connectDirectoryRouter.get('/mobile-money/resolve', (req, res) => {
 
 connectDirectoryRouter.get('/connectors', (_req, res) => {
   try {
-    return res.json({
-      implementedConnectorIds: getImplementedConnectorIds(),
-      protocols: getConnectorProtocolDefinitions(),
-      availableAdapters: listAvailableConnectorAdapters(),
-      executionEnabled: false,
-      message: 'Connector discovery only. Payment execution remains controlled by Looma Pay.',
-    });
+    return res.json(getConnectorDiscoverySummary());
   } catch {
     return res.status(500).json({
       error: 'Unable to load connector information.',
+    });
+  }
+});
+
+connectDirectoryRouter.get('/bank-connectors', (req, res) => {
+  try {
+    const summary = getConnectorDiscoverySummary();
+    const countryQuery =
+      typeof req.query.country === 'string' && req.query.country.trim()
+        ? normalizeConnectCountryCode(req.query.country)
+        : null;
+    if (req.query.country !== undefined && String(req.query.country).trim() !== '' && !countryQuery) {
+      return res.status(400).json({ error: 'A valid two-letter country code is required.' });
+    }
+    if (countryQuery && !isSupportedConnectCountry(countryQuery)) {
+      return res.status(404).json({ error: 'Country not found.' });
+    }
+
+    const protocolQuery =
+      typeof req.query.protocol === 'string' && req.query.protocol.trim()
+        ? req.query.protocol.trim().toLowerCase()
+        : null;
+
+    let adapters = summary.availableBankAdapters;
+    if (countryQuery) {
+      adapters = adapters.filter((a) => a.countryCode === countryQuery);
+    }
+    if (protocolQuery) {
+      adapters = adapters.filter((a) => a.protocol === protocolQuery);
+    }
+
+    return res.json({
+      executionEnabled: summary.configuredBankConnectorIds.length > 0,
+      implementedBankConnectorIds: adapters.map((a) => a.providerId),
+      configuredBankConnectorIds: summary.configuredBankConnectorIds,
+      protocols: summary.bankProtocols,
+      count: adapters.length,
+      availableBankAdapters: adapters,
+    });
+  } catch {
+    return res.status(500).json({
+      error: 'Unable to load bank connector information.',
     });
   }
 });

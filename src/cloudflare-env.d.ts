@@ -21,4 +21,5 @@ interface LoomaPayWorkerEnv {
   PUBLIC_APP_URL?: string;
   SESSION_SIGNING_SECRET?: string;
   WEBHOOK_SIGNING_SECRET?: string;
+  BRANDFETCH_CLIENT_ID?: string;
 }

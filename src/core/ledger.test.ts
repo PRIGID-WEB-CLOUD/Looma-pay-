@@ -504,6 +504,8 @@ test('AUTH & ISOLATION: Shared auth enforces Personal vs Business account-type s
     defaultCurrency: 'USD',
     businessName: 'Northstar Studio LLC',
     industry: 'Software & SaaS',
+    annualRevenue: '$100,000–$499,999',
+    employeeCount: '6–10',
   });
   assert.equal(bizReg.user.accountType, 'BUSINESS');
   assert.equal(bizReg.business?.displayName, 'Northstar Studio LLC');
@@ -549,6 +551,9 @@ test('ADMIN ROLE: STAFF role has Looma Admin console permissions and formats cle
     password: 'StrongPassword2026!',
     defaultCurrency: 'USD',
     businessName: 'Staff Ops Co',
+    industry: 'Software & SaaS',
+    annualRevenue: '$100,000–$499,999',
+    employeeCount: '11–50',
   });
   assert.equal(reg.user.adminRole, 'NONE');
   reg.user.adminRole = 'STAFF';

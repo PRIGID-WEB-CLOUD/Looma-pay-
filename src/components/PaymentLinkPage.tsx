@@ -16,9 +16,16 @@ import {
   Mail,
 } from 'lucide-react';
 import { QrCodeSvg } from './QrCodeSvg';
+import { LoomaBrandMark } from './LoomaBrandMark';
 import { buildAppDomainUrl, formatDisplayDomainUrl } from '../utils/url';
 import { apiFetch } from '../utils/api';
 import { CheckoutBrandBadge } from './CheckoutBrandBadge';
+import {
+  formatCardCvcInput,
+  formatCardExpiryInput,
+  formatCardNumberInput,
+  validateCheckoutCardInput,
+} from '../utils/cardValidation';
 
 interface PublicPaymentLink {
   id: string;
@@ -95,6 +102,7 @@ export const PaymentLinkPage: React.FC<PaymentLinkPageProps> = ({
   const [momoPhone, setMomoPhone] = useState('');
   const [cardNumber, setCardNumber] = useState('');
   const [cardExpiry, setCardExpiry] = useState('');
+  const [cardCvc, setCardCvc] = useState('');
   const [walletHandle, setWalletHandle] = useState('');
   const [payerName, setPayerName] = useState('');
   const [receiptEmail, setReceiptEmail] = useState('');
@@ -162,19 +170,28 @@ export const PaymentLinkPage: React.FC<PaymentLinkPageProps> = ({
         ? 'CARD_3DS'
         : 'LOOMA_WALLET';
 
-    const payerIdentifier =
+    let payerIdentifier =
       rail === 'MOBILE_MONEY'
         ? momoPhone.trim()
         : rail === 'CARD'
         ? cardNumber.trim()
         : walletHandle.trim();
 
-    if (!payerIdentifier) {
+    if (rail === 'CARD') {
+      const cardCheck = validateCheckoutCardInput({
+        cardNumber,
+        cardExpiry,
+        cardCvc,
+      });
+      if (!cardCheck.valid) {
+        setFormError(cardCheck.error);
+        return;
+      }
+      payerIdentifier = cardCheck.sanitizedNumber;
+    } else if (!payerIdentifier) {
       setFormError(
         rail === 'MOBILE_MONEY'
           ? 'Enter your mobile money number.'
-          : rail === 'CARD'
-          ? 'Enter your card number.'
           : 'Enter your Looma email or phone.'
       );
       return;
@@ -491,37 +508,61 @@ export const PaymentLinkPage: React.FC<PaymentLinkPageProps> = ({
                   )}
 
                   {rail === 'CARD' && (
-                    <div className="space-y-3">
-                      <div className="grid grid-cols-3 gap-2.5">
-                        <div className="col-span-2">
-                          <label htmlFor="plink-card-num" className="block text-xs font-medium text-slate-700 mb-1">
-                            Card Number
+                    <div className="space-y-3" data-testid="plink-card-fields">
+                      <div>
+                        <label htmlFor="plink-card-num" className="block text-xs font-medium text-slate-700 mb-1">
+                          Card Number
+                        </label>
+                        <input
+                          id="plink-card-num"
+                          data-testid="plink-card-num"
+                          type="text"
+                          inputMode="numeric"
+                          autoComplete="cc-number"
+                          value={cardNumber}
+                          onChange={(e) => setCardNumber(formatCardNumberInput(e.target.value))}
+                          placeholder="1234 5678 9012 3456"
+                          className="w-full px-3 py-2.5 min-h-[44px] text-sm font-mono tabular-nums border border-slate-300 rounded-lg"
+                        />
+                      </div>
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <div>
+                          <label htmlFor="plink-card-exp" className="block text-xs font-medium text-slate-700 mb-1">
+                            Expiration Date
                           </label>
                           <input
-                            id="plink-card-num"
+                            id="plink-card-exp"
+                            data-testid="plink-card-exp"
                             type="text"
-                            value={cardNumber}
-                            onChange={(e) => setCardNumber(e.target.value)}
-                            placeholder="4242 •••• •••• 4242"
+                            inputMode="numeric"
+                            autoComplete="cc-exp"
+                            maxLength={7}
+                            value={cardExpiry}
+                            onChange={(e) => setCardExpiry(formatCardExpiryInput(e.target.value))}
+                            placeholder="MM/YY"
                             className="w-full px-3 py-2.5 min-h-[44px] text-sm font-mono tabular-nums border border-slate-300 rounded-lg"
                           />
                         </div>
                         <div>
-                          <label htmlFor="plink-card-exp" className="block text-xs font-medium text-slate-700 mb-1">
-                            Expiry
+                          <label htmlFor="plink-card-cvc" className="block text-xs font-medium text-slate-700 mb-1">
+                            CVC / CVV
                           </label>
                           <input
-                            id="plink-card-exp"
+                            id="plink-card-cvc"
+                            data-testid="plink-card-cvc"
                             type="text"
-                            value={cardExpiry}
-                            onChange={(e) => setCardExpiry(e.target.value)}
-                            placeholder="MM/YY"
+                            inputMode="numeric"
+                            autoComplete="cc-csc"
+                            maxLength={4}
+                            value={cardCvc}
+                            onChange={(e) => setCardCvc(formatCardCvcInput(e.target.value))}
+                            placeholder="123"
                             className="w-full px-3 py-2.5 min-h-[44px] text-sm font-mono tabular-nums border border-slate-300 rounded-lg"
                           />
                         </div>
                       </div>
                       <p className="text-[11px] text-slate-500">
-                        Tokenized via 3-D Secure. CVV is never stored.
+                        Tokenized via 3-D Secure. Your CVC is used only for one-time authorization and never stored.
                       </p>
                     </div>
                   )}
@@ -592,11 +633,18 @@ export const PaymentLinkPage: React.FC<PaymentLinkPageProps> = ({
                       : `Pay ${link.formattedAmount}`}
                   </button>
 
-                  <p className="text-[11px] text-slate-500 text-center">
-                    No customer fee
-                    {link.showPoweredBy !== false
-                      ? ` · Powered by ${link.poweredByLabel || 'Looma Pay'}`
-                      : ''}
+                  <p className="text-[11px] text-slate-500 text-center flex items-center justify-center gap-1.5 flex-wrap">
+                    <span>No customer fee</span>
+                    {link.showPoweredBy !== false && (
+                      <>
+                        <span>· Powered by</span>
+                        <LoomaBrandMark
+                          label={link.poweredByLabel || 'Looma Pay'}
+                          size="xs"
+                          showWordmark
+                        />
+                      </>
+                    )}
                   </p>
                 </form>
               )}

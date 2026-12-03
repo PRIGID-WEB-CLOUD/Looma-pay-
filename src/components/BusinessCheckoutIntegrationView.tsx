@@ -35,7 +35,7 @@ import {
   MobileCheckoutLayout,
   PlatformSnapshot,
 } from '../types';
-import { apiFetch } from '../utils/api';
+import { apiFetch, readApiJson } from '../utils/api';
 import { detectPreviewDevice } from '../utils/devicePreview';
 import { buildAppDomainUrl, formatDisplayDomainUrl } from '../utils/url';
 import { CheckoutBrandBadge, CHECKOUT_ACCENT_OPTIONS } from './CheckoutBrandBadge';
@@ -418,7 +418,7 @@ export const BusinessCheckoutIntegrationView: React.FC<BusinessCheckoutIntegrati
           defaultExpiresInMinutes: Number(defaultExpiresInMinutes) || 60,
         }),
       });
-      const data = await res.json();
+      const data = await readApiJson(res);
       if (!res.ok) throw new Error(data.error || 'Unable to save checkout integration settings.');
       if (data.snapshot) onSnapshotUpdated(data.snapshot);
       setFeedback({
@@ -463,7 +463,7 @@ export const BusinessCheckoutIntegrationView: React.FC<BusinessCheckoutIntegrati
           supportedPaymentMethods: enabledPaymentMethods,
         }),
       });
-      const data = await res.json();
+      const data = await readApiJson(res);
       if (!res.ok) throw new Error(data.error || 'Unable to save supported payment methods.');
       if (data.snapshot) onSnapshotUpdated(data.snapshot);
       setFeedback({
@@ -514,7 +514,7 @@ export const BusinessCheckoutIntegrationView: React.FC<BusinessCheckoutIntegrati
           defaultCheckoutProductId: linkedCheckoutProductId || null,
         }),
       });
-      const data = await res.json();
+      const data = await readApiJson(res);
       if (!res.ok) throw new Error(data.error || 'Unable to save checkout branding.');
       if (data.snapshot) onSnapshotUpdated(data.snapshot);
       setFeedback({
@@ -546,7 +546,7 @@ export const BusinessCheckoutIntegrationView: React.FC<BusinessCheckoutIntegrati
           signingSecret: webhookSharedSecret.trim() || undefined,
         }),
       });
-      const data = await res.json();
+      const data = await readApiJson(res);
       if (!res.ok) throw new Error(data.error || 'Unable to register webhook endpoint.');
       if (data.snapshot) onSnapshotUpdated(data.snapshot);
       setRevealedWebhookSecret({
@@ -574,7 +574,7 @@ export const BusinessCheckoutIntegrationView: React.FC<BusinessCheckoutIntegrati
       const res = await apiFetch(`/v1/businesses/${business.id}/webhooks/${endpointId}/toggle`, {
         method: 'POST',
       });
-      const data = await res.json();
+      const data = await readApiJson(res);
       if (!res.ok) throw new Error(data.error || 'Unable to update webhook status.');
       if (data.snapshot) onSnapshotUpdated(data.snapshot);
       setFeedback({ type: 'success', text: 'Webhook endpoint status updated.' });
@@ -592,7 +592,7 @@ export const BusinessCheckoutIntegrationView: React.FC<BusinessCheckoutIntegrati
       const res = await apiFetch(`/v1/businesses/${business.id}/webhooks/${endpointId}/rotate-secret`, {
         method: 'POST',
       });
-      const data = await res.json();
+      const data = await readApiJson(res);
       if (!res.ok) throw new Error(data.error || 'Unable to rotate signing secret.');
       if (data.snapshot) onSnapshotUpdated(data.snapshot);
       setRevealedWebhookSecret({
@@ -617,7 +617,7 @@ export const BusinessCheckoutIntegrationView: React.FC<BusinessCheckoutIntegrati
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ eventType: 'payment.succeeded' }),
       });
-      const data = await res.json();
+      const data = await readApiJson(res);
       if (!res.ok) throw new Error(data.error || 'Unable to dispatch test webhook.');
       if (data.snapshot) onSnapshotUpdated(data.snapshot);
       setFeedback({
@@ -638,7 +638,7 @@ export const BusinessCheckoutIntegrationView: React.FC<BusinessCheckoutIntegrati
       const res = await apiFetch(`/v1/businesses/${business.id}/webhooks/${endpointId}`, {
         method: 'DELETE',
       });
-      const data = await res.json();
+      const data = await readApiJson(res);
       if (!res.ok) throw new Error(data.error || 'Unable to delete webhook endpoint.');
       if (data.snapshot) onSnapshotUpdated(data.snapshot);
       setConfirmDeleteWebhookId(null);
@@ -667,7 +667,7 @@ export const BusinessCheckoutIntegrationView: React.FC<BusinessCheckoutIntegrati
           description: newStoreDesc.trim() || 'Connected Looma Pay checkout channel',
         }),
       });
-      const data = await res.json();
+      const data = await readApiJson(res);
       if (!res.ok) throw new Error(data.error || 'Unable to connect storefront channel.');
       if (data.snapshot) onSnapshotUpdated(data.snapshot);
       setNewStoreName('');
@@ -689,7 +689,7 @@ export const BusinessCheckoutIntegrationView: React.FC<BusinessCheckoutIntegrati
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: editStoreName, description: editStoreDesc }),
       });
-      const data = await res.json();
+      const data = await readApiJson(res);
       if (!res.ok) throw new Error(data.error || 'Unable to update storefront channel.');
       if (data.snapshot) onSnapshotUpdated(data.snapshot);
       setEditingStoreId(null);
@@ -706,7 +706,7 @@ export const BusinessCheckoutIntegrationView: React.FC<BusinessCheckoutIntegrati
     setSubmitting(true);
     try {
       const res = await apiFetch(`/v1/developers/apps/${appId}/toggle`, { method: 'POST' });
-      const data = await res.json();
+      const data = await readApiJson(res);
       if (!res.ok) throw new Error(data.error || 'Unable to update storefront status.');
       if (data.snapshot) onSnapshotUpdated(data.snapshot);
       setFeedback({ type: 'success', text: 'Storefront status updated.' });
@@ -722,7 +722,7 @@ export const BusinessCheckoutIntegrationView: React.FC<BusinessCheckoutIntegrati
     setSubmitting(true);
     try {
       const res = await apiFetch(`/v1/developers/apps/${appId}`, { method: 'DELETE' });
-      const data = await res.json();
+      const data = await readApiJson(res);
       if (!res.ok) throw new Error(data.error || 'Unable to disconnect storefront.');
       if (data.snapshot) onSnapshotUpdated(data.snapshot);
       setConfirmDeleteStoreId(null);
@@ -739,7 +739,7 @@ export const BusinessCheckoutIntegrationView: React.FC<BusinessCheckoutIntegrati
     setSubmitting(true);
     try {
       const res = await apiFetch(`/v1/payment-intents/${intentId}/expire`, { method: 'POST' });
-      const data = await res.json();
+      const data = await readApiJson(res);
       if (!res.ok) throw new Error(data.error || 'Could not expire checkout session.');
       if (data.snapshot) onSnapshotUpdated(data.snapshot);
       setFeedback({ type: 'success', text: `Checkout session ${intentId} expired.` });
@@ -755,10 +755,11 @@ export const BusinessCheckoutIntegrationView: React.FC<BusinessCheckoutIntegrati
     setSubmitting(true);
     try {
       const res = await apiFetch(`/v1/payment-intents/${intentId}`, { method: 'DELETE' });
-      const data = await res.json();
+      const data = await readApiJson(res);
       if (!res.ok) throw new Error(data.error || 'Could not remove checkout session.');
       if (data.snapshot) onSnapshotUpdated(data.snapshot);
       setConfirmDeleteSessionId(null);
+      if (selectedSessionId === intentId) setSelectedSessionId(null);
       setFeedback({ type: 'success', text: `Checkout session ${intentId} removed.` });
     } catch (err: any) {
       setFeedback({ type: 'error', text: err.message });
@@ -1876,8 +1877,18 @@ export const BusinessCheckoutIntegrationView: React.FC<BusinessCheckoutIntegrati
                           )}
 
                           {previewRailTab === 'CARD' && previewAllowCard && (
-                            <div className="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-mono text-xs text-slate-600">
-                              4242 •••• •••• 4242
+                            <div className="space-y-2 text-xs">
+                              <div className="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-mono text-slate-600">
+                                4242 •••• •••• 4242
+                              </div>
+                              <div className="grid grid-cols-2 gap-2">
+                                <div className="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-mono text-slate-600">
+                                  MM / YY
+                                </div>
+                                <div className="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-mono text-slate-600">
+                                  CVC •••
+                                </div>
+                              </div>
                             </div>
                           )}
 
@@ -2110,12 +2121,32 @@ export const BusinessCheckoutIntegrationView: React.FC<BusinessCheckoutIntegrati
                         )}
 
                         {previewRailTab === 'CARD' && previewAllowCard && (
-                          <div className="space-y-2 text-xs">
-                            <span className="block text-[11px] font-medium text-slate-700">
-                              3-D Secure Tokenized Card
-                            </span>
-                            <div className="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-mono text-slate-600">
-                              4242 •••• •••• 4242
+                          <div className="space-y-2.5 text-xs">
+                            <div>
+                              <span className="block text-[11px] font-medium text-slate-700 mb-1">
+                                Card Number
+                              </span>
+                              <div className="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-mono text-slate-600">
+                                4242 •••• •••• 4242
+                              </div>
+                            </div>
+                            <div className="grid grid-cols-2 gap-2.5">
+                              <div>
+                                <span className="block text-[11px] font-medium text-slate-700 mb-1">
+                                  Expiration Date
+                                </span>
+                                <div className="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-mono text-slate-600">
+                                  MM / YY
+                                </div>
+                              </div>
+                              <div>
+                                <span className="block text-[11px] font-medium text-slate-700 mb-1">
+                                  CVC / CVV
+                                </span>
+                                <div className="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 font-mono text-slate-600">
+                                  •••
+                                </div>
+                              </div>
                             </div>
                           </div>
                         )}

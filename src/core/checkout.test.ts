@@ -226,6 +226,9 @@ test('CUSTOMER_ENTERS_AMOUNT & CURRENCY INHERITANCE: new USD/GBP merchants never
     password: 'StrongPassword2026!',
     defaultCurrency: 'USD',
     businessName: 'Pacific Roast Co.',
+    industry: 'Food & Hospitality',
+    annualRevenue: '$100,000–$499,999',
+    employeeCount: '11–50',
   });
 
   service.runAsUser(usdReg.user.id, () => {
