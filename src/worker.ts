@@ -37,7 +37,15 @@ function applyWorkerEnv(env: LoomaPayWorkerEnv): void {
   if (env.WEBHOOK_SIGNING_SECRET) process.env.WEBHOOK_SIGNING_SECRET = env.WEBHOOK_SIGNING_SECRET;
   if (env.BRANDFETCH_CLIENT_ID) process.env.BRANDFETCH_CLIENT_ID = env.BRANDFETCH_CLIENT_ID;
   for (const [key, val] of Object.entries(env as unknown as Record<string, unknown>)) {
-    if (key.startsWith('LOOMA_CONNECT_') && typeof val === 'string' && val.trim()) {
+    if (
+      (key.startsWith('LOOMA_CONNECT_') ||
+        key.startsWith('LOOMA_ENCRYPTION_') ||
+        key.startsWith('LOOMA_TAX_') ||
+        key.startsWith('LOOMA_SETTLEMENT_') ||
+        key.startsWith('LOOMA_ADMIN_')) &&
+      typeof val === 'string' &&
+      val.trim()
+    ) {
       process.env[key] = val.trim();
     }
   }

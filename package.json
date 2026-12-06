@@ -8,7 +8,7 @@
     "build": "vite build",
     "start": "node --import tsx server.ts",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/core/**/*.test.ts src/connect/**/*.test.ts",
+    "test": "tsx --test src/core/**/*.test.ts src/utils/**/*.test.ts src/connect/**/*.test.ts",
     "sync:connect": "tsx scripts/sync-connect-directory.ts",
     "db:reset": "tsx scripts/reset-db.ts"
   },

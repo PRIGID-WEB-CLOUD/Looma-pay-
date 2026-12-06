@@ -8,7 +8,9 @@
     "nodejs_compat_populate_process_env"
   ],
   "vars": {
-    "APP_ENV": "production"
+    "APP_ENV": "production",
+    "LOOMA_ENCRYPTION_KEY_VERSION": "v1",
+    "PUBLIC_APP_URL": "https://looma-pay.prigidcollection.workers.dev"
   },
   "assets": {
     "directory": "dist",

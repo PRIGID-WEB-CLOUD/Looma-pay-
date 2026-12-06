@@ -2,10 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { PlatformSnapshot } from '../types';
 import { apiFetch, readApiJson } from '../utils/api';
 import { buildAppDomainUrl, extractAppPayPath, formatDisplayDomainUrl } from '../utils/url';
-import { CurrencyCode } from '../core/money';
+import { CURRENCIES, CurrencyCode } from '../core/money';
 import { calculateTransferFeeQuote, safeParseTransferAmountMinor } from '../core/transferFee';
 import { QrCodeSvg } from './QrCodeSvg';
 import { CheckoutBrandBadge } from './CheckoutBrandBadge';
+import { CountrySelectSheet, formatCountryRailSubtitle } from './CountrySelectSheet';
 import {
   ConnectBankRecord,
   ConnectCountrySummary,
@@ -415,7 +416,7 @@ export const PersonalWorkspace: React.FC<PersonalWorkspaceProps> = ({
 
   // Open Account, Account CRUD & Permanent Account Checkout state
   const [newAccLabel, setNewAccLabel] = useState<string>('');
-  const [newAccCurrency, setNewAccCurrency] = useState<'GHS' | 'USD' | 'EUR' | 'GBP'>('USD');
+  const [newAccCurrency, setNewAccCurrency] = useState<CurrencyCode>('USD');
   const [editingAccountId, setEditingAccountId] = useState<string | null>(null);
   const [editAccountLabel, setEditAccountLabel] = useState<string>('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -1740,17 +1741,18 @@ export const PersonalWorkspace: React.FC<PersonalWorkspaceProps> = ({
                 <label htmlFor="new-acc-currency" className="block text-xs font-medium text-slate-700 mb-1.5">
                   Currency
                 </label>
-                <select
-                  id="new-acc-currency"
-                  value={newAccCurrency}
-                  onChange={(e) => setNewAccCurrency(e.target.value as any)}
-                  className="w-full px-3.5 py-2.5 min-h-[44px] text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
-                >
-                  <option value="USD">USD — US Dollar ($)</option>
-                  <option value="GHS">GHS — Ghana Cedi (GH₵)</option>
-                  <option value="EUR">EUR — Euro (€)</option>
-                  <option value="GBP">GBP — British Pound (£)</option>
-                </select>
+                  <select
+                    id="new-acc-currency"
+                    value={newAccCurrency}
+                    onChange={(e) => setNewAccCurrency(e.target.value as CurrencyCode)}
+                    className="w-full px-3.5 py-2.5 min-h-[44px] text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  >
+                    {Object.values(CURRENCIES).map((cur) => (
+                      <option key={cur.code} value={cur.code}>
+                        {cur.code} — {cur.name} ({cur.symbol})
+                      </option>
+                    ))}
+                  </select>
               </div>
               <button
                 type="submit"
@@ -1976,36 +1978,44 @@ export const PersonalWorkspace: React.FC<PersonalWorkspaceProps> = ({
                       <label htmlFor="bank-country" className="block text-xs font-medium text-slate-700 mb-1.5">
                         Destination Country / Rail <span className="text-rose-500">*</span>
                       </label>
-                      <select
+                      <CountrySelectSheet
                         id="bank-country"
+                        title="Select country"
                         value={sendCountryCode}
                         disabled={connectCountriesLoading}
-                        onChange={(e) => {
-                          setSendCountryCode(e.target.value);
+                        loading={connectCountriesLoading}
+                        loadingLabel="Loading country directory..."
+                        globalGroupLabel="Global Clearing"
+                        options={[
+                          ...connectCountries
+                            .filter((c) => c.banks_available)
+                            .map((c) => ({
+                              value: c.code,
+                              name: c.name,
+                              subtitle: formatCountryRailSubtitle({
+                                currency: c.currency,
+                                count: c.bank_count,
+                                unit: 'bank' as const,
+                              }),
+                              flagCode: c.code,
+                              group: 'primary' as const,
+                              searchKeywords: `${c.code} ${c.currency} ${c.calling_code || ''}`,
+                            })),
+                          {
+                            value: 'INTL',
+                            name: 'International Bank',
+                            subtitle: 'SWIFT / IBAN',
+                            flagCode: 'INTL',
+                            group: 'global' as const,
+                            searchKeywords: 'international swift iban global wire',
+                          },
+                        ]}
+                        onChange={(nextCode) => {
+                          setSendCountryCode(nextCode);
                           setBankName('');
                           setBankSwiftBic('');
                         }}
-                        className="w-full px-3.5 py-2.5 min-h-[44px] text-sm border border-slate-300 rounded-lg bg-white text-slate-900 disabled:bg-slate-50"
-                      >
-                        {connectCountriesLoading ? (
-                          <option value="">Loading country directory...</option>
-                        ) : (
-                          <>
-                            <optgroup label={`African Bank Directory (${connectCountries.filter((c) => c.banks_available).length} Countries)`}>
-                              {connectCountries
-                                .filter((c) => c.banks_available)
-                                .map((c) => (
-                                  <option key={c.code} value={c.code}>
-                                    {c.name} ({c.currency}) · {c.bank_count} banks
-                                  </option>
-                                ))}
-                            </optgroup>
-                            <optgroup label="Global Clearing">
-                              <option value="INTL">International Bank (SWIFT / IBAN)</option>
-                            </optgroup>
-                          </>
-                        )}
-                      </select>
+                      />
                       {connectCountriesError && (
                         <p className="text-[11px] text-rose-600 mt-1">{connectCountriesError}</p>
                       )}
@@ -2171,29 +2181,34 @@ export const PersonalWorkspace: React.FC<PersonalWorkspaceProps> = ({
                       <label htmlFor="momo-country" className="block text-xs font-medium text-slate-700 mb-1.5">
                         Destination Country <span className="text-rose-500">*</span>
                       </label>
-                      <select
+                      <CountrySelectSheet
                         id="momo-country"
+                        title="Select country"
                         value={sendCountryCode}
                         disabled={connectCountriesLoading}
-                        onChange={(e) => {
-                          setSendCountryCode(e.target.value);
+                        loading={connectCountriesLoading}
+                        loadingLabel="Loading countries..."
+                        options={connectCountries
+                          .filter((c) => c.mobile_money_available)
+                          .map((c) => ({
+                            value: c.code,
+                            name: c.name,
+                            subtitle: formatCountryRailSubtitle({
+                              currency: c.currency,
+                              callingCode: c.calling_code || undefined,
+                              count: c.mobile_money_provider_count,
+                              unit: 'wallet' as const,
+                            }),
+                            flagCode: c.code,
+                            group: 'primary' as const,
+                            searchKeywords: `${c.code} ${c.currency} ${c.calling_code || ''}`,
+                          }))}
+                        onChange={(nextCode) => {
+                          setSendCountryCode(nextCode);
                           setMomoResolution(null);
                           setMomoResolveError(null);
                         }}
-                        className="w-full px-3.5 py-2.5 min-h-[44px] text-sm border border-slate-300 rounded-lg bg-white text-slate-900 disabled:bg-slate-50"
-                      >
-                        {connectCountriesLoading ? (
-                          <option value="">Loading countries...</option>
-                        ) : (
-                          connectCountries
-                            .filter((c) => c.mobile_money_available)
-                            .map((c) => (
-                              <option key={c.code} value={c.code}>
-                                {c.name} ({c.calling_code || c.code} · {c.currency})
-                              </option>
-                            ))
-                        )}
-                      </select>
+                      />
                       {connectCountriesError && (
                         <p className="text-[11px] text-rose-600 mt-1">{connectCountriesError}</p>
                       )}
@@ -3701,10 +3716,11 @@ export const PersonalWorkspace: React.FC<PersonalWorkspaceProps> = ({
                 onChange={(e) => setPrefCurrency(e.target.value)}
                 className="w-full px-3.5 py-2.5 min-h-[44px] text-sm border border-slate-300 rounded-lg bg-white"
               >
-                <option value="USD">USD — US Dollar</option>
-                <option value="GHS">GHS — Ghana Cedi</option>
-                <option value="EUR">EUR — Euro</option>
-                <option value="GBP">GBP — British Pound</option>
+                {Object.values(CURRENCIES).map((cur) => (
+                  <option key={cur.code} value={cur.code}>
+                    {cur.code} — {cur.name}
+                  </option>
+                ))}
               </select>
             </div>
           </div>

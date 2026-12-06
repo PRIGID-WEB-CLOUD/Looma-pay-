@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { PlatformSnapshot } from '../types';
 import { apiFetch, readApiJson } from '../utils/api';
 import { CheckCircle2, AlertCircle, Send, Play, Ban } from 'lucide-react';
+import { LoomaTaxDeveloperSection } from './LoomaTaxDeveloperSection';
 
 interface DeveloperProps {
   snapshot: PlatformSnapshot;
@@ -114,6 +115,27 @@ const OPENAPI_ENDPOINTS = [
     path: '/v1/payment-intents/{id}/confirm',
     scope: 'payment_intents:write',
     summary: 'Confirm a payment intent server-side',
+    tryable: false,
+  },
+  {
+    method: 'GET',
+    path: '/v1/tax/architecture',
+    scope: 'tax:read',
+    summary: 'Inspect 3-level governance and live status of all 12 Looma Tax modules',
+    tryable: true,
+  },
+  {
+    method: 'POST',
+    path: '/v1/tax/calculate',
+    scope: 'tax:calculate',
+    summary: 'Calculate minor-unit exclusive/inclusive tax across 54 African countries, America, and Europe',
+    tryable: false,
+  },
+  {
+    method: 'POST',
+    path: '/v1/tax/invoices',
+    scope: 'tax:invoices:write',
+    summary: 'Generate tax-compliant invoices and downloadable PDF 1.4 documents',
     tryable: false,
   },
 ];
@@ -264,6 +286,7 @@ export const DeveloperWorkspace: React.FC<DeveloperProps> = ({
     '/developers/apps': { title: 'Applications', subtitle: 'Register and manage your connected sandbox applications' },
     '/developers/api-keys': { title: 'API Keys', subtitle: 'Issue scoped credentials and revoke old keys' },
     '/developers/webhooks': { title: 'Webhooks', subtitle: 'Configure HTTPS endpoints and test HMAC-SHA256 event signatures' },
+    '/developers/tax': { title: 'Looma Tax Infrastructure', subtitle: 'Level 1 platform configuration: tax provider credentials, policies, webhooks, and architecture' },
     '/developers/events': { title: 'Event Logs', subtitle: 'Inspect delivered webhook events and JSON payloads' },
     '/developers/documentation': { title: 'API Reference', subtitle: 'Interactive OpenAPI 3.1.0 endpoint explorer' },
     '/developers/usage': { title: 'API Usage', subtitle: 'Review rate limits and webhook event volume' },
@@ -696,6 +719,11 @@ export const DeveloperWorkspace: React.FC<DeveloperProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {/* LOOMA TAX INFRASTRUCTURE (/developers/tax) */}
+      {subRoute === '/developers/tax' && (
+        <LoomaTaxDeveloperSection snapshot={snapshot} onNotice={setFeedback} />
       )}
     </div>
   );

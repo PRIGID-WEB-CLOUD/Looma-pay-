@@ -1018,3 +1018,40 @@ test('OPTIONAL INVOICES & OWNER BRANDING: Checkout works without upfront invoice
     );
   });
 });
+
+test('CRUD: Personal and Business accounts support opening wallets in all 6 core currencies including NGN and KES', () => {
+  const service = new LoomaPayPlatformService({ seedDemoData: true });
+
+  service.switchActiveUser('usr_esi_personal_05');
+  const personalNgn = service.createNewAccount({
+    ownerType: 'USER',
+    accountType: 'PERSONAL',
+    currency: 'NGN',
+    label: 'Lagos Spending',
+  });
+  const personalKes = service.createNewAccount({
+    ownerType: 'USER',
+    accountType: 'PERSONAL',
+    currency: 'KES',
+    label: 'Nairobi Travel',
+  });
+  assert.equal(personalNgn.currency, 'NGN');
+  assert.equal(personalKes.currency, 'KES');
+
+  service.switchActiveUser('usr_kwame_mensah_01');
+  const bizNgn = service.createNewAccount({
+    ownerType: 'BUSINESS',
+    accountType: 'MERCHANT',
+    currency: 'NGN',
+    label: 'Nigeria Settlements',
+  });
+  const bizKes = service.createNewAccount({
+    ownerType: 'BUSINESS',
+    accountType: 'MERCHANT',
+    currency: 'KES',
+    label: 'Kenya Collections',
+  });
+  assert.equal(bizNgn.currency, 'NGN');
+  assert.equal(bizKes.currency, 'KES');
+});
+

@@ -81,7 +81,7 @@ export interface CountryMarketConfig {
   paymentPartners: {
     code: string;
     name: string;
-    integrationStatus: 'SIMULATED_SANDBOX' | 'WAITING_PARTNER_CREDENTIALS' | 'WAITING_REGULATORY_APPROVAL';
+    integrationStatus: 'SIMULATED_SANDBOX' | 'WAITING_REGULATORY_APPROVAL';
   }[];
   operatingEntity: string;
   regulatoryConfiguration: string;
@@ -108,8 +108,6 @@ export const COUNTRY_REGISTRY: Record<string, CountryMarketConfig> = {
     dailyLimitMinor: 20000000n, // GH₵ 200,000.00
     paymentPartners: [
       { code: 'LOOMA_SANDBOX_SIM', name: 'Looma Sandbox Simulator', integrationStatus: 'SIMULATED_SANDBOX' },
-      { code: 'PAYSTACK_GH', name: 'Paystack Ghana', integrationStatus: 'WAITING_PARTNER_CREDENTIALS' },
-      { code: 'FLUTTERWAVE_GH', name: 'Flutterwave Ghana', integrationStatus: 'WAITING_PARTNER_CREDENTIALS' },
       { code: 'PARTNER_BANK_GH', name: 'Ghana Licensed Settlement Bank', integrationStatus: 'WAITING_REGULATORY_APPROVAL' },
     ],
     operatingEntity: 'Looma Financial Technologies Ghana Ltd (Sandbox Operating Structure)',
@@ -128,9 +126,7 @@ export const COUNTRY_REGISTRY: Record<string, CountryMarketConfig> = {
     kycRequirements: ['BVN', 'NIN', 'CAC Registration'],
     singleTxLimitMinor: 0n,
     dailyLimitMinor: 0n,
-    paymentPartners: [
-      { code: 'PAYSTACK_NG', name: 'Paystack Nigeria', integrationStatus: 'WAITING_REGULATORY_APPROVAL' },
-    ],
+    paymentPartners: [],
     operatingEntity: 'Pending Nigeria Operating Entity Incorporation',
     regulatoryConfiguration: 'Market disabled pending CBN licensing & local settlement partnership.',
     supportedPayoutDestinations: [],

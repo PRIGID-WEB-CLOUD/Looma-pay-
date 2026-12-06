@@ -225,6 +225,7 @@ export interface PlatformSnapshot {
     poweredByLabel?: string;
     contactPhone?: string;
     contactEmail?: string;
+    billingAddress?: string;
     defaultSuccessUrl?: string;
     defaultCancelUrl?: string;
     defaultExpiresInMinutes?: number;
@@ -547,6 +548,28 @@ export interface PlatformSnapshot {
     idDocumentNumberMasked: string;
     tinNumber?: string;
     socialBadgePresent: boolean;
+    reviewerNotes?: string;
+    submittedAt: string;
+    decidedAt?: string;
+  }[];
+  kybCases: {
+    id: string;
+    businessId: string;
+    userId: string;
+    submittedByName: string;
+    submittedByEmail: string;
+    legalName: string;
+    registrationNumber: string;
+    taxId: string;
+    entityType: string;
+    countryCode: string;
+    registeredAddress: string;
+    beneficialOwnerName: string;
+    beneficialOwnerOwnershipPct: number;
+    beneficialOwnerIdMasked: string;
+    incorporationDocumentRef?: string;
+    websiteUrl?: string;
+    status: string;
     reviewerNotes?: string;
     submittedAt: string;
     decidedAt?: string;

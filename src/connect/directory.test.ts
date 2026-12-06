@@ -1349,6 +1349,7 @@ test('Live connector execution in checkout, transfer, payout, webhook settlement
     const intentId = createIntentBody.intent.id as string;
 
     // Complete checkout with MTN MoMo Ghana -> triggers live gh-mtn-momo connector.collect()
+    // Phase 1.3: async provider "pending" MUST return 202 PROCESSING (never 201 SUCCEEDED) and must not credit funds early.
     const completeRes = await fetch(`${baseUrl}/v1/public/checkout/${intentId}/complete`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1359,11 +1360,29 @@ test('Live connector execution in checkout, transfer, payout, webhook settlement
         receiptEmail: 'buyer@looma.africa',
       }),
     });
-    assert.equal(completeRes.status, 201);
+    assert.equal(completeRes.status, 202);
     const completeBody = await completeRes.json();
+    assert.equal(completeBody.pendingConfirmation, true);
+    assert.equal(completeBody.intent.status, 'PROCESSING');
     assert.equal(completeBody.connectorExecution.executed, true);
     assert.equal(completeBody.connectorExecution.providerId, 'gh-mtn-momo');
     assert.ok(completeBody.connectorExecution.providerTransactionId);
+
+    // Authoritative provider webhook confirms the pending MoMo payment and credits merchant wallet
+    const confirmWebhookRes = await fetch(`${baseUrl}/v1/webhooks/connect/gh-mtn-momo`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        externalId: intentId,
+        financialTransactionId: completeBody.connectorExecution.providerTransactionId,
+        status: 'SUCCESSFUL',
+        amount: '150.00',
+        currency: 'GHS',
+      }),
+    });
+    assert.equal(confirmWebhookRes.status, 200);
+    const confirmWebhookBody = await confirmWebhookRes.json();
+    assert.equal(confirmWebhookBody.settledIntentId, intentId);
 
     // 3. Test Business Payout over Absa Bank Ghana -> triggers live gh-bank-absa-bank-ghana connector.disburse()
     const payoutRes = await fetch(`${baseUrl}/v1/businesses/${bizProfile.id}/payouts`, {

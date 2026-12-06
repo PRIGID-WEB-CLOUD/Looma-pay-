@@ -1,7 +1,8 @@
 // LOOMA PAY — Express Application Factory (shared by Node.js server.ts and Cloudflare Worker src/worker.ts)
 
+import crypto from "crypto";
 import express, { Request, Response } from "express";
-import { loomaPayPlatform } from "./core/platform";
+import { AdminAuthError, loomaPayPlatform } from "./core/platform";
 import { parseDisplayAmountToMinor, CurrencyCode, isSupportedCurrency } from "./core/money";
 import { parseGatewayAmountToMinor, sanitizeGatewayEmail } from "./core/gateway";
 import { sanitizeCheckoutAddress, CheckoutAddress } from "./core/checkoutHandoff";
@@ -11,6 +12,7 @@ import { isDatabaseConfigured } from "./db/index";
 import {
   commitPlatformState,
   getPersistenceStatus,
+  checkDatabaseHealth,
 } from "./db/persistence";
 import {
   readRelationalAdminLedgerView,
@@ -30,6 +32,16 @@ import {
   resolveProviderIdForCheckout,
   resolveProviderIdForTransferOrPayout,
 } from "./connect/connectorExecution";
+import {
+  createApiTelemetryMiddleware,
+  createRateLimitMiddleware,
+} from "./middleware/rateLimit";
+import { createPlatformDomainsRouter } from "./routes/platformDomainsRouter";
+import { fxEngineService, createLiveHttpFxRateProvider } from "./core/fx";
+import { virtualAccountsService, createLoomaLedgerVirtualAccountAdapter } from "./core/virtualAccounts";
+import { cardIssuingService, createLoomaLedgerCardIssuingAdapter } from "./core/issuing";
+import { loomaTaxService } from "./core/loomaTax";
+import { settlementAccountsService } from "./core/settlementAccounts";
 
 export function createLoomaPayApp(options?: {
   autoPersist?: boolean;
@@ -37,6 +49,17 @@ export function createLoomaPayApp(options?: {
   connectorFetch?: typeof globalThis.fetch;
 }) {
   const app = express();
+  if (!fxEngineService.getRateProviderStatus().configured) {
+    fxEngineService.setRateProvider(
+      createLiveHttpFxRateProvider({ fetchFn: options?.connectorFetch })
+    );
+  }
+  if (!virtualAccountsService.getPartnerStatus().configured) {
+    virtualAccountsService.setPartnerAdapter(createLoomaLedgerVirtualAccountAdapter());
+  }
+  if (!cardIssuingService.getPartnerStatus().configured) {
+    cardIssuingService.setPartnerAdapter(createLoomaLedgerCardIssuingAdapter());
+  }
   const getConnectorRegistry = () =>
     createConfiguredConnectorRegistry(options?.connectorEnv ?? process.env, {
       fetch: options?.connectorFetch,
@@ -52,13 +75,22 @@ export function createLoomaPayApp(options?: {
   );
   app.use(express.urlencoded({ extended: false, limit: '256kb' }));
 
-  // Security headers
+  // Security headers, request telemetry & API rate limiting
   app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-XSS-Protection', '1; mode=block');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     next();
   });
+  app.use(createApiTelemetryMiddleware());
+  app.use(
+    '/v1',
+    createRateLimitMiddleware({
+      windowMs: 60_000,
+      maxRequests: 600,
+      keyPrefix: 'looma-v1',
+    })
+  );
 
   // Atomically commit relational ledger + runtime snapshot inside a PostgreSQL transaction BEFORE replying.
   // If PostgreSQL rejects any double-entry/idempotency/immutability invariant, in-memory state rolls back cleanly.
@@ -70,6 +102,9 @@ export function createLoomaPayApp(options?: {
       }
 
       const preMutationSnapshot = loomaPayPlatform.exportState();
+      const preMutationCardIssuing = cardIssuingService.exportState();
+      const preMutationLoomaTax = loomaTaxService.exportState();
+      const preMutationSettlementAccounts = settlementAccountsService.exportState();
       const origJson = res.json.bind(res);
       let commitStarted = false;
 
@@ -85,6 +120,9 @@ export function createLoomaPayApp(options?: {
           .catch((err) => {
             try {
               loomaPayPlatform.hydrateState(preMutationSnapshot);
+              cardIssuingService.hydrateState(preMutationCardIssuing);
+              loomaTaxService.hydrateState(preMutationLoomaTax);
+              settlementAccountsService.hydrateState(preMutationSettlementAccounts);
             } catch (rollbackErr: any) {
               console.error('[LOOMA PAY] Critical rollback error:', rollbackErr?.message || rollbackErr);
             }
@@ -177,6 +215,9 @@ export function createLoomaPayApp(options?: {
     if (
       req.path === '/auth/login' ||
       req.path === '/auth/register' ||
+      req.path === '/admin/auth/status' ||
+      req.path === '/admin/auth/login' ||
+      req.path === '/admin/auth/bootstrap' ||
       req.path === '/health' ||
       req.path === '/ready' ||
       req.path === '/openapi.json' ||
@@ -223,8 +264,13 @@ export function createLoomaPayApp(options?: {
   const getSnapshotForRequest = (req: Request) => {
     const authUser = (req as any).authUser;
     if (authUser) {
+      const wantsAdminScope =
+        req.query?.scope === 'admin' &&
+        authUser.status === 'ACTIVE' &&
+        authUser.adminRole &&
+        authUser.adminRole !== 'NONE';
       return loomaPayPlatform.runAsUser(authUser.id, () =>
-        loomaPayPlatform.getFullPlatformSnapshot({ scopeForUser: true })
+        loomaPayPlatform.getFullPlatformSnapshot({ scopeForUser: !wantsAdminScope })
       );
     }
     return loomaPayPlatform.getFullPlatformSnapshot();
@@ -249,6 +295,7 @@ export function createLoomaPayApp(options?: {
   // ============================================================================
   app.get('/v1/health', async (_req: Request, res: Response) => {
     const persistence = getPersistenceStatus();
+    const dbHealth = await checkDatabaseHealth();
     let ledgerIntegrity = false;
     let ledgerSource: 'postgres_relational' | 'memory' = 'memory';
     try {
@@ -265,13 +312,14 @@ export function createLoomaPayApp(options?: {
       ledgerIntegrity = false;
     }
 
-    const healthy = ledgerIntegrity && persistence.ready;
+    const healthy = ledgerIntegrity && persistence.ready && dbHealth.ok;
     res.status(healthy ? 200 : 503).json({
       status: healthy ? 'HEALTHY' : 'DEGRADED',
       service: 'looma-pay-core-api',
       version: '1.0.0',
       environment: process.env.APP_ENV || 'sandbox',
       database: persistence.backend,
+      databaseHealth: dbHealth,
       ledgerSource,
       liveMoneyActive: hasConfiguredConnectorExecution(options?.connectorEnv ?? process.env),
       ledgerIntegrity,
@@ -377,14 +425,48 @@ export function createLoomaPayApp(options?: {
         rawBody: typeof (req as any).rawBody === 'string' ? (req as any).rawBody : undefined,
       });
 
+      const providerEventId =
+        event.transactionId ||
+        event.providerReceiptNumber ||
+        `${event.referenceId || 'unknown'}:${event.status}`;
+      const rawTimestampHeader =
+        normalizedHeaders['x-webhook-timestamp'] || normalizedHeaders['x-timestamp'];
+      const eventTimestampMs = rawTimestampHeader
+        ? Number(rawTimestampHeader) * (rawTimestampHeader.length <= 10 ? 1000 : 1)
+        : undefined;
+      const dedup = loomaPayPlatform.recordInboundProviderWebhookEvent({
+        providerId,
+        eventId: providerEventId,
+        referenceId: event.referenceId || undefined,
+        status: event.status,
+        eventTimestampMs: Number.isFinite(eventTimestampMs) ? eventTimestampMs : undefined,
+      });
+      if (dedup.duplicate) {
+        return res.json({
+          received: true,
+          duplicate: true,
+          providerId,
+          event,
+          settledIntentId: null,
+        });
+      }
+
       let settledIntentId: string | null = null;
       if (event.status === 'succeeded' && event.referenceId) {
-        const candidateIntent = loomaPayPlatform.getPublicPaymentIntentById(event.referenceId);
-        if (candidateIntent && candidateIntent.status !== 'SUCCEEDED' && candidateIntent.status !== 'CANCELLED') {
-          const defaultMethod = candidateIntent.supportedPaymentMethods?.[0] || 'MTN_MOMO_GH';
+        const candidateIntent = loomaPayPlatform.getPaymentIntentById(event.referenceId);
+        if (
+          candidateIntent &&
+          candidateIntent.status !== 'SUCCEEDED' &&
+          candidateIntent.status !== 'CANCELLED' &&
+          candidateIntent.status !== 'REVERSED'
+        ) {
           const settled = loomaPayPlatform.confirmPaymentIntent({
             paymentIntentId: candidateIntent.id,
-            paymentMethod: defaultMethod,
+            paymentMethod: (candidateIntent.paymentMethod || 'MTN_MOMO_GH') as
+              | 'CARD_3DS'
+              | 'LOOMA_WALLET'
+              | 'MTN_MOMO_GH'
+              | 'TELECEL_CASH_GH',
             payerIdentifier:
               event.transactionId || event.providerReceiptNumber || event.referenceId,
             customerName: candidateIntent.customerName || 'Verified Webhook Customer',
@@ -394,15 +476,48 @@ export function createLoomaPayApp(options?: {
             useExternalClearing: true,
           });
           settled.intent.isSimulated = false;
+          settled.intent.providerId = providerId;
+          settled.intent.providerTransactionId = event.transactionId || settled.intent.providerTransactionId;
+          settled.intent.providerEvidence = [
+            ...(settled.intent.providerEvidence || []),
+            {
+              recordedAt: new Date().toISOString(),
+              source: 'VERIFIED_PROVIDER_WEBHOOK',
+              providerId,
+              providerEventId,
+              status: event.status,
+            },
+          ];
           if (settled.transaction) {
             settled.transaction.isSimulated = false;
           }
           settledIntentId = candidateIntent.id;
         }
+      } else if ((event.status === 'failed' || event.status === 'cancelled') && event.referenceId) {
+        const candidateIntent = loomaPayPlatform.getPaymentIntentById(event.referenceId);
+        if (
+          candidateIntent &&
+          (candidateIntent.status === 'PROCESSING' ||
+            candidateIntent.status === 'REQUIRES_ACTION' ||
+            candidateIntent.status === 'CREATED')
+        ) {
+          candidateIntent.status = event.status === 'cancelled' ? 'CANCELLED' : 'FAILED';
+          candidateIntent.providerEvidence = [
+            ...(candidateIntent.providerEvidence || []),
+            {
+              recordedAt: new Date().toISOString(),
+              source: 'VERIFIED_PROVIDER_WEBHOOK',
+              providerId,
+              providerEventId,
+              status: event.status,
+            },
+          ];
+        }
       }
 
       return res.json({
         received: true,
+        duplicate: false,
         providerId,
         event,
         settledIntentId,
@@ -446,6 +561,18 @@ export function createLoomaPayApp(options?: {
         '/v1/accounts/{id}/balance': { get: { summary: 'Get available, pending, reserved, and posted balance in minor units' } },
         '/v1/accounts/{id}/transactions': { get: { summary: 'List immutable transactions for an account' } },
         '/v1/accounts/{id}/statement': { get: { summary: 'Generate double-entry account statement and balance summary' } },
+        '/v1/businesses/{id}/statements': {
+          get: { summary: 'Generate reconciled Stripe-grade business financial statement from immutable ledger entries' },
+        },
+        '/v1/businesses/{id}/statements/export.pdf': {
+          get: { summary: 'Export formatted multi-page PDF business financial statement' },
+        },
+        '/v1/businesses/{id}/statements/export.csv': {
+          get: { summary: 'Export full 20-column ledger-backed business financial statement CSV' },
+        },
+        '/v1/businesses/{id}/statements/export.xlsx': {
+          get: { summary: 'Export multi-sheet OOXML Excel (.xlsx) business financial statement workbook' },
+        },
         '/v1/accounts/{id}/deposit': { post: { summary: 'Deposit funds into a financial account with double-entry clearing' } },
         '/v1/transfers': { post: { summary: 'Execute internal or domestic mobile-money/bank transfer with idempotency protection' } },
         '/v1/payment-intents': { post: { summary: 'Create a Looma Checkout payment intent' } },
@@ -618,8 +745,13 @@ export function createLoomaPayApp(options?: {
     if (!authUser || !authToken) {
       return res.json({ authenticated: false });
     }
+    const wantsAdminScope =
+      req.query?.scope === 'admin' &&
+      authUser.status === 'ACTIVE' &&
+      authUser.adminRole &&
+      authUser.adminRole !== 'NONE';
     const snapshot = loomaPayPlatform.runAsUser(authUser.id, () =>
-      loomaPayPlatform.getFullPlatformSnapshot({ scopeForUser: true })
+      loomaPayPlatform.getFullPlatformSnapshot({ scopeForUser: !wantsAdminScope })
     );
     return res.json({
       authenticated: true,
@@ -636,6 +768,92 @@ export function createLoomaPayApp(options?: {
     }
     clearSessionCookie(res);
     res.json({ ok: true });
+  });
+
+  // Dedicated Administrator Authentication Portal endpoints
+  const getConfiguredAdminPasscode = (): string =>
+    String(options?.connectorEnv?.LOOMA_ADMIN_PASSCODE ?? process.env.LOOMA_ADMIN_PASSCODE ?? '').trim();
+
+  const verifyConfiguredAdminPasscode = (provided: unknown): boolean => {
+    const expected = getConfiguredAdminPasscode();
+    if (!expected) return true;
+    if (typeof provided !== 'string' || !provided.trim()) return false;
+    const expectedDigest = crypto.createHash('sha256').update(expected, 'utf8').digest();
+    const providedDigest = crypto.createHash('sha256').update(provided.trim(), 'utf8').digest();
+    return crypto.timingSafeEqual(expectedDigest, providedDigest);
+  };
+
+  const adminAuthRateLimit = createRateLimitMiddleware({
+    windowMs: 60_000,
+    maxRequests: 25,
+    keyPrefix: 'looma-admin-auth',
+  });
+
+  app.get('/v1/admin/auth/status', (_req: Request, res: Response) => {
+    res.json({
+      hasAdminAccount: loomaPayPlatform.hasConfiguredAdminAccount(),
+      passcodeRequired: getConfiguredAdminPasscode().length > 0,
+    });
+  });
+
+  app.post('/v1/admin/auth/login', adminAuthRateLimit, (req: Request, res: Response) => {
+    try {
+      const { email, password, adminPasscode } = req.body || {};
+      if (!email || !password) {
+        return res.status(400).json({ error: 'Please enter both your administrator email and password.' });
+      }
+      if (!verifyConfiguredAdminPasscode(adminPasscode)) {
+        return res.status(401).json({ error: 'Invalid administrator credentials or access passcode.' });
+      }
+      const result = loomaPayPlatform.authenticateAdminWithPassword(String(email), String(password));
+      const snapshot = loomaPayPlatform.runAsUser(result.user.id, () =>
+        loomaPayPlatform.getFullPlatformSnapshot({ scopeForUser: false })
+      );
+      setSessionCookie(res, result.token);
+      return res.json({
+        token: result.token,
+        user: result.user,
+        snapshot,
+      });
+    } catch (err: any) {
+      const status = err instanceof AdminAuthError ? err.statusCode : 401;
+      return res.status(status).json({ error: err?.message || 'Unable to sign in to Looma Admin.' });
+    }
+  });
+
+  app.post('/v1/admin/auth/bootstrap', adminAuthRateLimit, (req: Request, res: Response) => {
+    try {
+      if (loomaPayPlatform.hasConfiguredAdminAccount()) {
+        return res.status(409).json({
+          error: 'An administrator account has already been configured. Please sign in.',
+        });
+      }
+      const { fullName, email, password, phone, countryCode, adminPasscode } = req.body || {};
+      if (!verifyConfiguredAdminPasscode(adminPasscode)) {
+        return res.status(401).json({
+          error: 'A valid administrator access passcode is required to initialize the admin account.',
+        });
+      }
+      const result = loomaPayPlatform.bootstrapInitialAdminAccount({
+        fullName: String(fullName || ''),
+        email: String(email || ''),
+        password: String(password || ''),
+        phone: typeof phone === 'string' ? phone : undefined,
+        countryCode: typeof countryCode === 'string' ? countryCode : undefined,
+      });
+      const snapshot = loomaPayPlatform.runAsUser(result.user.id, () =>
+        loomaPayPlatform.getFullPlatformSnapshot({ scopeForUser: false })
+      );
+      setSessionCookie(res, result.token);
+      return res.status(201).json({
+        token: result.token,
+        user: result.user,
+        snapshot,
+      });
+    } catch (err: any) {
+      const status = err instanceof AdminAuthError ? err.statusCode : 400;
+      return res.status(status).json({ error: err?.message || 'Unable to initialize administrator account.' });
+    }
   });
 
   // ============================================================================
@@ -702,6 +920,58 @@ export function createLoomaPayApp(options?: {
         tinNumber,
       });
       res.status(201).json({ kycCase, snapshot: getSnapshotForRequest(req) });
+    } catch (err: any) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.get('/v1/kyb/status', (_req: Request, res: Response) => {
+    try {
+      const snap = loomaPayPlatform.getFullPlatformSnapshot({ scopeForUser: true });
+      const business = snap.businesses[0] || null;
+      res.json({
+        businessId: business?.id || null,
+        legalName: business?.legalEntityName || null,
+        registrationNumber: business?.registrationNumber || null,
+        kybStatus: business?.kybStatus || 'UNVERIFIED',
+        cases: snap.kybCases || [],
+      });
+    } catch (err: any) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.post('/v1/kyb/submit', (req: Request, res: Response) => {
+    try {
+      const {
+        businessId,
+        legalName,
+        registrationNumber,
+        taxId,
+        entityType,
+        countryCode,
+        registeredAddress,
+        beneficialOwnerName,
+        beneficialOwnerOwnershipPct,
+        beneficialOwnerIdNumber,
+        incorporationDocumentRef,
+        websiteUrl,
+      } = req.body || {};
+      const kybCase = loomaPayPlatform.submitKybCase({
+        businessId,
+        legalName: String(legalName || ''),
+        registrationNumber: String(registrationNumber || ''),
+        taxId: String(taxId || ''),
+        entityType: String(entityType || ''),
+        countryCode: String(countryCode || ''),
+        registeredAddress: String(registeredAddress || ''),
+        beneficialOwnerName: String(beneficialOwnerName || ''),
+        beneficialOwnerOwnershipPct: Number(beneficialOwnerOwnershipPct),
+        beneficialOwnerIdNumber: String(beneficialOwnerIdNumber || ''),
+        incorporationDocumentRef: incorporationDocumentRef ? String(incorporationDocumentRef) : undefined,
+        websiteUrl: websiteUrl ? String(websiteUrl) : undefined,
+      });
+      res.status(201).json({ kybCase, snapshot: getSnapshotForRequest(req) });
     } catch (err: any) {
       res.status(400).json({ error: err.message });
     }
@@ -1599,7 +1869,39 @@ export function createLoomaPayApp(options?: {
     if (!intent) {
       return res.status(404).json({ error: 'Checkout form not found.' });
     }
-    return res.json({ intent });
+    const defaultPort = process.env.PORT || '3000';
+    const envPublicUrl = (process.env.PUBLIC_APP_URL || '').trim().replace(/\/+$/, '');
+    const rawProto = String(req.headers['x-forwarded-proto'] || req.protocol || 'http')
+      .split(',')[0]
+      .trim()
+      .toLowerCase();
+    const proto = rawProto === 'https' ? 'https' : 'http';
+    const rawHost = String(req.headers['x-forwarded-host'] || req.get('host') || `localhost:${defaultPort}`)
+      .split(',')[0]
+      .trim();
+    const safeHost = /^[A-Za-z0-9.-]+(:\d{1,5})?$/.test(rawHost) ? rawHost : `localhost:${defaultPort}`;
+    const origin =
+      envPublicUrl && !envPublicUrl.includes('localhost') && !envPublicUrl.includes('127.0.0.1')
+        ? envPublicUrl
+        : `${proto}://${safeHost}`;
+    const platformIconUrl = `${origin}/looma-logo.svg`;
+    const resolvedLogoUrl = intent.customLogoUrl
+      ? intent.customLogoUrl.startsWith('/')
+        ? `${origin}${intent.customLogoUrl}`
+        : intent.customLogoUrl
+      : platformIconUrl;
+    return res.json({
+      intent: {
+        ...intent,
+        customLogoUrl: resolvedLogoUrl,
+        logoUrl: resolvedLogoUrl,
+        logo_url: resolvedLogoUrl,
+        iconUrl: platformIconUrl,
+        icon_url: platformIconUrl,
+      },
+      logoUrl: resolvedLogoUrl,
+      iconUrl: platformIconUrl,
+    });
   });
 
   app.post('/v1/public/checkout/:id/complete', async (req: Request, res: Response) => {
@@ -1820,6 +2122,39 @@ export function createLoomaPayApp(options?: {
         successUrl: existing.successUrl,
       });
 
+      // CRITICAL FINANCIAL RULE (Section 4.3): A live provider response of "pending" / "processing"
+      // must NEVER be treated as SUCCEEDED and must NEVER credit merchant wallets until a verified
+      // provider webhook or authoritative provider status confirmation arrives.
+      if (
+        connectorExecution.executed &&
+        connectorExecution.status !== 'succeeded' &&
+        connectorExecution.status !== 'completed'
+      ) {
+        const pendingIntent = loomaPayPlatform.markPaymentIntentPendingProvider({
+          paymentIntentId: existing.id,
+          providerId: connectorExecution.providerId || resolvedCheckoutProviderId || 'external_provider',
+          providerTransactionId: connectorExecution.providerTransactionId,
+          providerRawStatus: connectorExecution.rawStatus || connectorExecution.status || 'pending',
+          checkoutUrl: connectorExecution.checkoutUrl,
+          paymentMethod,
+          customerAmountMinor,
+          customerName: payerName || undefined,
+          customerEmail: receiptEmail,
+          customerPhone,
+        });
+        const updatedPublicPending = loomaPayPlatform.getPublicPaymentIntentById(pendingIntent.id);
+        return res.status(202).json({
+          pendingConfirmation: true,
+          status: pendingIntent.status,
+          intent: updatedPublicPending,
+          reference: pendingIntent.gatewayReference || pendingIntent.orderReference || pendingIntent.id,
+          connectorExecution,
+          checkoutUrl: connectorExecution.checkoutUrl || null,
+          message:
+            'Payment initiated with external provider and is awaiting verified asynchronous confirmation. Merchant funds have not been credited yet.',
+        });
+      }
+
       const confirmPayload = {
         paymentIntentId: existing.id,
         paymentMethod,
@@ -1842,6 +2177,8 @@ export function createLoomaPayApp(options?: {
         : loomaPayPlatform.confirmPaymentIntent(confirmPayload);
       if (connectorExecution.executed) {
         result.intent.isSimulated = false;
+        result.intent.providerId = connectorExecution.providerId || undefined;
+        result.intent.providerTransactionId = connectorExecution.providerTransactionId || undefined;
         if (result.transaction) {
           result.transaction.isSimulated = false;
         }
@@ -2467,6 +2804,7 @@ export function createLoomaPayApp(options?: {
         poweredByLabel,
         contactPhone,
         contactEmail,
+        billingAddress,
         defaultSuccessUrl,
         defaultCancelUrl,
         defaultExpiresInMinutes,
@@ -2494,6 +2832,7 @@ export function createLoomaPayApp(options?: {
         poweredByLabel: poweredByLabel === null || typeof poweredByLabel === 'string' ? poweredByLabel : undefined,
         contactPhone: contactPhone === null || typeof contactPhone === 'string' ? contactPhone : undefined,
         contactEmail: contactEmail === null || typeof contactEmail === 'string' ? contactEmail : undefined,
+        billingAddress: billingAddress === null || typeof billingAddress === 'string' ? billingAddress : undefined,
         defaultSuccessUrl:
           defaultSuccessUrl === null || typeof defaultSuccessUrl === 'string' ? defaultSuccessUrl : undefined,
         defaultCancelUrl:
@@ -3071,12 +3410,46 @@ export function createLoomaPayApp(options?: {
         expiresAt: typeof expiresAt === 'string' ? expiresAt : undefined,
       });
 
+      const defaultPort = process.env.PORT || '3000';
+      const envPublicUrl = (process.env.PUBLIC_APP_URL || '').trim().replace(/\/+$/, '');
+      const rawProto = String(req.headers['x-forwarded-proto'] || req.protocol || 'http')
+        .split(',')[0]
+        .trim()
+        .toLowerCase();
+      const proto = rawProto === 'https' ? 'https' : 'http';
+      const rawHost = String(req.headers['x-forwarded-host'] || req.get('host') || `localhost:${defaultPort}`)
+        .split(',')[0]
+        .trim();
+      const safeHost = /^[A-Za-z0-9.-]+(:\d{1,5})?$/.test(rawHost) ? rawHost : `localhost:${defaultPort}`;
+      const origin =
+        envPublicUrl && !envPublicUrl.includes('localhost') && !envPublicUrl.includes('127.0.0.1')
+          ? envPublicUrl
+          : `${proto}://${safeHost}`;
+      const platformIconUrl = `${origin}/looma-logo.svg`;
+      const resolvedLogoUrl = form.customLogoUrl
+        ? form.customLogoUrl.startsWith('/')
+          ? `${origin}${form.customLogoUrl}`
+          : form.customLogoUrl
+        : platformIconUrl;
+      const enrichedForm = {
+        ...form,
+        customLogoUrl: resolvedLogoUrl,
+        logoUrl: resolvedLogoUrl,
+        logo_url: resolvedLogoUrl,
+        iconUrl: platformIconUrl,
+        icon_url: platformIconUrl,
+      };
+
       return res.status(201).json({
         sessionId: form.id,
-        checkoutForm: form,
-        session: form,
+        checkoutForm: enrichedForm,
+        session: enrichedForm,
         checkoutUrl: `/checkout/${form.id}`,
         embedUrl: `/checkout/${form.id}?embed=1`,
+        logoUrl: resolvedLogoUrl,
+        logo_url: resolvedLogoUrl,
+        iconUrl: platformIconUrl,
+        icon_url: platformIconUrl,
       });
     } catch (err: any) {
       return res.status(400).json({ error: err.message });
@@ -3101,12 +3474,31 @@ export function createLoomaPayApp(options?: {
     if (!form) {
       return res.status(404).json({ error: 'Checkout session not found for this merchant.' });
     }
+    const origin = resolvePublicOrigin(req);
+    const platformIconUrl = `${origin}/looma-logo.svg`;
+    const resolvedLogoUrl = form.customLogoUrl
+      ? form.customLogoUrl.startsWith('/')
+        ? `${origin}${form.customLogoUrl}`
+        : form.customLogoUrl
+      : platformIconUrl;
+    const enrichedForm = {
+      ...form,
+      customLogoUrl: resolvedLogoUrl,
+      logoUrl: resolvedLogoUrl,
+      logo_url: resolvedLogoUrl,
+      iconUrl: platformIconUrl,
+      icon_url: platformIconUrl,
+    };
     return res.json({
       sessionId: form.id,
-      session: form,
-      checkoutForm: form,
+      session: enrichedForm,
+      checkoutForm: enrichedForm,
       checkoutUrl: `/checkout/${form.id}`,
       embedUrl: `/checkout/${form.id}?embed=1`,
+      logoUrl: resolvedLogoUrl,
+      logo_url: resolvedLogoUrl,
+      iconUrl: platformIconUrl,
+      icon_url: platformIconUrl,
     });
   };
 
@@ -3156,16 +3548,32 @@ export function createLoomaPayApp(options?: {
     if (!auth) {
       return res.status(401).json({ error: 'Invalid or revoked secret key.' });
     }
+    const origin = resolvePublicOrigin(req);
+    const platformIconUrl = `${origin}/looma-logo.svg`;
     const sessions = loomaPayPlatform.listDeveloperCheckoutSessions(auth.businessId, {
       status: typeof req.query.status === 'string' ? req.query.status : undefined,
       limit: typeof req.query.limit === 'string' ? Number(req.query.limit) : undefined,
     });
     return res.json({
-      sessions: sessions.map((s) => ({
-        ...s,
-        checkoutUrl: `/checkout/${s.id}`,
-        embedUrl: `/checkout/${s.id}?embed=1`,
-      })),
+      iconUrl: platformIconUrl,
+      icon_url: platformIconUrl,
+      sessions: sessions.map((s) => {
+        const resolvedLogoUrl = s.customLogoUrl
+          ? s.customLogoUrl.startsWith('/')
+            ? `${origin}${s.customLogoUrl}`
+            : s.customLogoUrl
+          : platformIconUrl;
+        return {
+          ...s,
+          customLogoUrl: resolvedLogoUrl,
+          logoUrl: resolvedLogoUrl,
+          logo_url: resolvedLogoUrl,
+          iconUrl: platformIconUrl,
+          icon_url: platformIconUrl,
+          checkoutUrl: `/checkout/${s.id}`,
+          embedUrl: `/checkout/${s.id}?embed=1`,
+        };
+      }),
     });
   });
 
@@ -3193,6 +3601,75 @@ export function createLoomaPayApp(options?: {
     const safeHost = /^[A-Za-z0-9.-]+(:\d{1,5})?$/.test(rawHost) ? rawHost : `localhost:${defaultPort}`;
     return `${proto}://${safeHost}`;
   };
+
+  const resolveBrandUrlsForBusiness = (
+    req: Request,
+    customLogoUrl?: string | null
+  ): {
+    origin: string;
+    platformIconUrl: string;
+    faviconUrl: string;
+    logoUrl: string;
+    customLogoUrl: string | null;
+  } => {
+    const origin = resolvePublicOrigin(req);
+    const platformIconUrl = `${origin}/looma-logo.svg`;
+    const faviconUrl = `${origin}/favicon.svg`;
+    const normalizedCustom =
+      typeof customLogoUrl === 'string' && customLogoUrl.trim()
+        ? customLogoUrl.trim().startsWith('/')
+          ? `${origin}${customLogoUrl.trim()}`
+          : customLogoUrl.trim()
+        : null;
+    return {
+      origin,
+      platformIconUrl,
+      faviconUrl,
+      logoUrl: normalizedCustom || platformIconUrl,
+      customLogoUrl: normalizedCustom,
+    };
+  };
+
+  const LOOMA_LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none">
+  <rect width="64" height="64" rx="16" fill="#0F172A"/>
+  <path d="M18 16C18 14.8954 18.8954 14 20 14H26C27.1046 14 28 14.8954 28 16V38H44C45.1046 38 46 38.8954 46 40V46C46 47.1046 45.1046 48 44 48H20C18.8954 48 18 47.1046 18 46V16Z" fill="#FFFFFF"/>
+  <path d="M33 20C33 18.8954 33.8954 18 35 18H44C45.1046 18 46 18.8954 46 20V26C46 27.1046 45.1046 28 44 28H35C33.8954 28 33 27.1046 33 26V20Z" fill="#2563EB"/>
+  <circle cx="38" cy="33" r="4" fill="#10B981"/>
+</svg>`;
+
+  for (const iconPath of [
+    '/looma-logo.svg',
+    '/favicon.svg',
+    '/api/connect/icon.svg',
+    '/v1/connect/icon.svg',
+    '/api/payments/icon.svg',
+  ]) {
+    app.get(iconPath, (_req: Request, res: Response) => {
+      res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      res.status(200).send(LOOMA_LOGO_SVG);
+    });
+  }
+
+  for (const brandMetaPath of ['/api/connect/brand', '/v1/connect/brand', '/api/payments/brand']) {
+    app.get(brandMetaPath, (req: Request, res: Response) => {
+      const { origin, platformIconUrl, faviconUrl } = resolveBrandUrlsForBusiness(req, null);
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      res.json({
+        name: 'Looma Pay',
+        icon_url: platformIconUrl,
+        iconUrl: platformIconUrl,
+        logo_url: platformIconUrl,
+        logoUrl: platformIconUrl,
+        favicon_url: faviconUrl,
+        faviconUrl,
+        svg_data_url: `data:image/svg+xml;utf8,${encodeURIComponent(LOOMA_LOGO_SVG)}`,
+        origin,
+      });
+    });
+  }
 
   const authenticateMerchantGatewayAuth = (
     req: Request,
@@ -3347,7 +3824,25 @@ export function createLoomaPayApp(options?: {
         redirectUri: rawRedirectUri,
         codeVerifier: rawCodeVerifier,
       });
-      return res.status(200).json(result);
+      const brandUrls = resolveBrandUrlsForBusiness(req, result.custom_logo_url);
+      return res.status(200).json({
+        ...result,
+        icon_url: brandUrls.platformIconUrl,
+        iconUrl: brandUrls.platformIconUrl,
+        logo_url: brandUrls.logoUrl,
+        logoUrl: brandUrls.logoUrl,
+        custom_logo_url: brandUrls.customLogoUrl,
+        customLogoUrl: brandUrls.customLogoUrl,
+        account: {
+          ...result.account,
+          icon_url: brandUrls.platformIconUrl,
+          iconUrl: brandUrls.platformIconUrl,
+          logo_url: brandUrls.logoUrl,
+          logoUrl: brandUrls.logoUrl,
+          custom_logo_url: brandUrls.customLogoUrl,
+          customLogoUrl: brandUrls.customLogoUrl,
+        },
+      });
     } catch (err: any) {
       const msg = err?.message || 'OAuth token exchange failed.';
       const isClientAuthError = /client_id|Secret Key|client_secret/i.test(msg);
@@ -3445,14 +3940,29 @@ export function createLoomaPayApp(options?: {
     if (!auth) return;
     try {
       const account = loomaPayPlatform.getConnectedAccountSummary(auth.businessId, auth.scopes);
+      const brandUrls = resolveBrandUrlsForBusiness(req, account.custom_logo_url);
       return res.status(200).json({
         connected: true,
         auth_mode: 'default_api_key_with_connect_id',
         looma_merchant_id: auth.loomaMerchantId,
         connect_account_id: auth.loomaMerchantId,
         merchant_id: auth.loomaMerchantId,
+        icon_url: brandUrls.platformIconUrl,
+        iconUrl: brandUrls.platformIconUrl,
+        logo_url: brandUrls.logoUrl,
+        logoUrl: brandUrls.logoUrl,
+        custom_logo_url: brandUrls.customLogoUrl,
+        customLogoUrl: brandUrls.customLogoUrl,
         ...(auth.clientId ? { client_id: auth.clientId } : {}),
-        account,
+        account: {
+          ...account,
+          icon_url: brandUrls.platformIconUrl,
+          iconUrl: brandUrls.platformIconUrl,
+          logo_url: brandUrls.logoUrl,
+          logoUrl: brandUrls.logoUrl,
+          custom_logo_url: brandUrls.customLogoUrl,
+          customLogoUrl: brandUrls.customLogoUrl,
+        },
       });
     } catch (err: any) {
       return res.status(400).json({
@@ -3630,8 +4140,11 @@ export function createLoomaPayApp(options?: {
             : undefined,
       });
 
-      const origin = resolvePublicOrigin(req);
-      const checkoutUrl = `${origin}${initialized.checkoutPath}`;
+      const brandUrls = resolveBrandUrlsForBusiness(
+        req,
+        initialized.intent.customLogoUrl || bizProfile?.customLogoUrl
+      );
+      const checkoutUrl = `${brandUrls.origin}${initialized.checkoutPath}`;
 
       return res.status(201).json({
         status: true,
@@ -3643,6 +4156,18 @@ export function createLoomaPayApp(options?: {
         checkoutPath: initialized.checkoutPath,
         sessionId: initialized.sessionId,
         session_id: initialized.sessionId,
+        iconUrl: brandUrls.platformIconUrl,
+        icon_url: brandUrls.platformIconUrl,
+        logoUrl: brandUrls.logoUrl,
+        logo_url: brandUrls.logoUrl,
+        customLogoUrl: brandUrls.customLogoUrl,
+        custom_logo_url: brandUrls.customLogoUrl,
+        brandIcon: initialized.intent.brandIcon || bizProfile?.checkoutIcon || 'initials',
+        brand_icon: initialized.intent.brandIcon || bizProfile?.checkoutIcon || 'initials',
+        brandAccentColor: initialized.intent.brandAccentColor || bizProfile?.checkoutAccentColor || 'slate',
+        brand_accent_color: initialized.intent.brandAccentColor || bizProfile?.checkoutAccentColor || 'slate',
+        merchantName: initialized.intent.merchantName,
+        merchant_name: initialized.intent.merchantName,
         amount: Number(initialized.intent.amountMinor || '0'),
         amountMinor: initialized.intent.amountMinor,
         amount_minor: initialized.intent.amountMinor,
@@ -3711,10 +4236,18 @@ export function createLoomaPayApp(options?: {
     if (!verification) {
       return res.status(404).json({ error: 'Payment not found for this merchant.' });
     }
+    const bizProfile = loomaPayPlatform.getBusinessProfileById(auth.businessId);
+    const brandUrls = resolveBrandUrlsForBusiness(req, bizProfile?.customLogoUrl);
 
     return res.status(200).json({
       verified: true,
       ...verification,
+      iconUrl: brandUrls.platformIconUrl,
+      icon_url: brandUrls.platformIconUrl,
+      logoUrl: brandUrls.logoUrl,
+      logo_url: brandUrls.logoUrl,
+      customLogoUrl: brandUrls.customLogoUrl,
+      custom_logo_url: brandUrls.customLogoUrl,
       ...(auth.authType === 'OAUTH_CONNECT' ? { connectedAccountId: auth.loomaMerchantId } : {}),
     });
   };
@@ -3931,6 +4464,44 @@ export function createLoomaPayApp(options?: {
     }
   });
 
+  app.post('/v1/admin/kyb/:id/review', (req: Request, res: Response) => {
+    if (!requireAdminUser(req, res)) return;
+    try {
+      const { decision, notes } = req.body || {};
+      const updated = loomaPayPlatform.reviewKybCase({
+        caseId: String(req.params.id),
+        decision: decision === 'REJECTED' ? 'REJECTED' : 'APPROVED',
+        notes: notes || 'Reviewed by Compliance Officer',
+      });
+      res.json({ kybCase: updated, snapshot: loomaPayPlatform.getFullPlatformSnapshot() });
+    } catch (err: any) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.post('/v1/admin/risk', (req: Request, res: Response) => {
+    if (!requireAdminUser(req, res)) return;
+    try {
+      const { subjectType, subjectId, ruleCode, severity, summary } = req.body || {};
+      if (!['USER', 'BUSINESS', 'TRANSACTION'].includes(subjectType)) {
+        return res.status(400).json({ error: 'Invalid risk subjectType.' });
+      }
+      if (!['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].includes(severity)) {
+        return res.status(400).json({ error: 'Invalid risk severity.' });
+      }
+      const alert = loomaPayPlatform.createRiskAlert({
+        subjectType,
+        subjectId: String(subjectId || ''),
+        ruleCode: String(ruleCode || ''),
+        severity,
+        summary: String(summary || ''),
+      });
+      return res.status(201).json({ alert, snapshot: loomaPayPlatform.getFullPlatformSnapshot() });
+    } catch (err: any) {
+      return res.status(400).json({ error: err?.message || 'Unable to create risk alert.' });
+    }
+  });
+
   app.post('/v1/admin/risk/:id/status', (req: Request, res: Response) => {
     if (!requireAdminUser(req, res)) return;
     try {
@@ -3942,6 +4513,74 @@ export function createLoomaPayApp(options?: {
       res.json({ alert, snapshot: loomaPayPlatform.getFullPlatformSnapshot() });
     } catch (err: any) {
       res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.post('/v1/admin/users/:id/role', (req: Request, res: Response) => {
+    if (!requireAdminUser(req, res)) return;
+    try {
+      const { adminRole } = req.body || {};
+      const user = loomaPayPlatform.updateUserAdminRole(String(req.params.id), adminRole);
+      res.json({ user, snapshot: loomaPayPlatform.getFullPlatformSnapshot() });
+    } catch (err: any) {
+      const status = String(err?.message || '').includes('Super Auditor') ? 403 : 400;
+      res.status(status).json({ error: err.message });
+    }
+  });
+
+  app.post('/v1/admin/users/:id/status', (req: Request, res: Response) => {
+    if (!requireAdminUser(req, res)) return;
+    try {
+      const { status } = req.body || {};
+      const user = loomaPayPlatform.updateUserStatus(String(req.params.id), status);
+      res.json({ user, snapshot: loomaPayPlatform.getFullPlatformSnapshot() });
+    } catch (err: any) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.post('/v1/admin/merchants/:id/status', (req: Request, res: Response) => {
+    if (!requireAdminUser(req, res)) return;
+    try {
+      const { status, payoutDestinationVerified } = req.body || {};
+      const merchant = loomaPayPlatform.updateBusinessAdminStatus(String(req.params.id), {
+        status,
+        payoutDestinationVerified,
+      });
+      res.json({ merchant, snapshot: loomaPayPlatform.getFullPlatformSnapshot() });
+    } catch (err: any) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.post('/v1/admin/payouts/:id/decision', (req: Request, res: Response) => {
+    if (!requireAdminUser(req, res)) return;
+    try {
+      const { decision, reason } = req.body || {};
+      if (decision !== 'APPROVE' && decision !== 'REJECT') {
+        return res.status(400).json({ error: "decision must be 'APPROVE' or 'REJECT'." });
+      }
+      const payout = loomaPayPlatform.adminDecidePayout(String(req.params.id), decision, reason);
+      return res.json({ payout, snapshot: loomaPayPlatform.getFullPlatformSnapshot() });
+    } catch (err: any) {
+      const msg = String(err?.message || 'Unable to process payout decision.');
+      const status = msg.includes('RBAC Policy Denial') ? 403 : 400;
+      return res.status(status).json({ error: msg });
+    }
+  });
+
+  app.post('/v1/admin/markets/:countryCode', (req: Request, res: Response) => {
+    if (!requireAdminUser(req, res)) return;
+    try {
+      const { launchStatus, singleTxLimitMinor, dailyLimitMinor } = req.body || {};
+      const market = loomaPayPlatform.updateMarketConfig(String(req.params.countryCode), {
+        launchStatus,
+        singleTxLimitMinor,
+        dailyLimitMinor,
+      });
+      return res.json({ market, snapshot: loomaPayPlatform.getFullPlatformSnapshot() });
+    } catch (err: any) {
+      return res.status(400).json({ error: err?.message || 'Unable to update market configuration.' });
     }
   });
 
@@ -3968,6 +4607,30 @@ export function createLoomaPayApp(options?: {
         'SECURITY POLICY VIOLATION (Rule #9): Direct editing of posted financial balances is strictly prohibited. All balance changes must be posted via balanced double-entry journal entries or contra-reversals.',
     });
   });
+
+  // Mount Phases 2–8 Platform Domain APIs (FX, Beneficiaries, Canonical Checkout/Capture/Partial Refunds,
+  // Enhanced Links, Invoicing & PDFs, Recurring Billing & Jobs, Marketplace Splits, Risk/AML,
+  // Disputes, Settlements & Treasury, Developer Telemetry/Replay, Virtual Accounts, Card Issuing, Connect Certification)
+  app.use(
+    '/v1',
+    createPlatformDomainsRouter({
+      getAuthenticatedUser: (req) => {
+        if ((req as any).authUser) return (req as any).authUser;
+        const bearer = extractBearerToken(req);
+        if (bearer) {
+          const fromBearer = loomaPayPlatform.verifySessionToken(bearer);
+          if (fromBearer) return fromBearer;
+        }
+        const cookie = extractSessionCookie(req);
+        if (cookie) {
+          return loomaPayPlatform.verifySessionToken(cookie);
+        }
+        return null;
+      },
+      connectorEnv: options?.connectorEnv,
+      connectorFetch: options?.connectorFetch,
+    })
+  );
 
   // Ensure unmatched API endpoints always return JSON 404 (never HTML)
   const apiPrefixes = ['/v1/', '/api/', '/payments/', '/oauth/', '/connect/'];

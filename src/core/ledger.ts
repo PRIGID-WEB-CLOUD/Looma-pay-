@@ -190,6 +190,23 @@ export class DoubleEntryLedgerEngine {
     this.reservesByAccount.set(ledgerAccountId, amountMinor);
   }
 
+  public placeReserve(ledgerAccountId: string, amountMinor: bigint): void {
+    if (amountMinor <= 0n) throw new Error('Reserve amount must be positive.');
+    const bal = this.getAccountBalance(ledgerAccountId);
+    if (bal.availableBalanceMinor < amountMinor) {
+      throw new Error(`Insufficient available funds to place reserve on ${bal.code}`);
+    }
+    const current = this.reservesByAccount.get(ledgerAccountId) ?? 0n;
+    this.reservesByAccount.set(ledgerAccountId, current + amountMinor);
+  }
+
+  public releaseReserve(ledgerAccountId: string, amountMinor: bigint): void {
+    if (amountMinor <= 0n) throw new Error('Release reserve amount must be positive.');
+    const current = this.reservesByAccount.get(ledgerAccountId) ?? 0n;
+    const updated = current > amountMinor ? current - amountMinor : 0n;
+    this.reservesByAccount.set(ledgerAccountId, updated);
+  }
+
   /**
    * Reconstructs exact account balance from immutable journal lines.
    * For CREDIT-normal accounts (e.g. Customer Funds Liability, Revenue), balance = Credits - Debits.

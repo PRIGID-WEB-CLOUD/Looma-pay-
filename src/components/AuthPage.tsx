@@ -34,6 +34,7 @@ import {
   resolveOnboardingCurrencyForCountry,
 } from '../utils/connectDirectoryClient';
 import { LoomaBrandMark } from './LoomaBrandMark';
+import { CountrySelectSheet, formatCountryRailSubtitle } from './CountrySelectSheet';
 
 interface AuthPageProps {
   initialMode?: 'signin' | 'signup';
@@ -620,13 +621,41 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                     >
                       Country / Jurisdiction
                     </label>
-                    <select
+                    <CountrySelectSheet
                       id="signup-country"
-                      required
+                      title="Select country"
                       value={signupCountry}
                       disabled={countriesLoading && connectCountries.length === 0}
-                      onChange={(e) => {
-                        const nextCountry = e.target.value;
+                      loading={countriesLoading && connectCountries.length === 0}
+                      loadingLabel="Loading countries..."
+                      globalGroupLabel="Global Jurisdictions"
+                      triggerClassName="w-full px-4 py-3 min-h-[48px] text-[15px] bg-white border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600 disabled:bg-slate-50 flex items-center justify-between gap-2 text-left transition-colors"
+                      options={[
+                        ...connectCountries.map((c) => ({
+                          value: c.code,
+                          name: c.name,
+                          subtitle: formatCountryRailSubtitle({
+                            currency: c.currency,
+                            callingCode: c.calling_code || undefined,
+                          }),
+                          flagCode: c.code,
+                          group: 'primary' as const,
+                          searchKeywords: `${c.code} ${c.currency} ${c.calling_code || ''}`,
+                        })),
+                        ...GLOBAL_BANK_REGION_OPTIONS.filter((o) => o.id !== 'GLOBAL_CUSTOM').map((o) => {
+                          const iso = o.id === 'GLOBAL_US' ? 'US' : o.id === 'GLOBAL_UK' ? 'GB' : 'EU';
+                          const railLabel = o.bankRail.replace(/_/g, ' ');
+                          return {
+                            value: iso,
+                            name: o.label,
+                            subtitle: railLabel,
+                            flagCode: iso,
+                            group: 'global' as const,
+                            searchKeywords: `${iso} ${railLabel} ${o.label}`,
+                          };
+                        }),
+                      ]}
+                      onChange={(nextCountry) => {
                         setSignupCountry(nextCountry);
                         setPhoneResolution(null);
                         setPhoneResolveError(null);
@@ -634,33 +663,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                           resolveOnboardingCurrencyForCountry(nextCountry, connectCountries, prev)
                         );
                       }}
-                      className="w-full pl-4 pr-8 py-3 min-h-[48px] text-[15px] bg-white border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600 disabled:bg-slate-50"
-                    >
-                      {countriesLoading && connectCountries.length === 0 ? (
-                        <option value="">Loading countries...</option>
-                      ) : (
-                        <>
-                          <optgroup label={`Africa Directory (${connectCountries.length} Countries)`}>
-                            {connectCountries.map((c) => (
-                              <option key={c.code} value={c.code}>
-                                {c.name} ({c.currency})
-                              </option>
-                            ))}
-                          </optgroup>
-                          <optgroup label="Global Jurisdictions">
-                            {GLOBAL_BANK_REGION_OPTIONS.filter((o) => o.id !== 'GLOBAL_CUSTOM').map((o) => {
-                              const iso =
-                                o.id === 'GLOBAL_US' ? 'US' : o.id === 'GLOBAL_UK' ? 'GB' : 'EU';
-                              return (
-                                <option key={iso} value={iso}>
-                                  {o.label}
-                                </option>
-                              );
-                            })}
-                          </optgroup>
-                        </>
-                      )}
-                    </select>
+                    />
                     {countriesError && (
                       <p className="text-xs text-red-600 mt-1">{countriesError}</p>
                     )}

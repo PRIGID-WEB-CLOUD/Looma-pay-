@@ -23,3 +23,45 @@
     font-variant-numeric: tabular-nums;
   }
 }
+
+@keyframes looma-orbit-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes looma-orbit-spin-reverse {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes looma-logo-fade {
+  0%, 100% {
+    opacity: 0.22;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-looma-orbit {
+  animation: looma-orbit-spin 2.2s linear infinite;
+}
+
+.animate-looma-orbit-reverse {
+  animation: looma-orbit-spin-reverse 3.8s linear infinite;
+}
+
+.animate-looma-fade {
+  animation: looma-logo-fade 1.6s ease-in-out infinite;
+}
+

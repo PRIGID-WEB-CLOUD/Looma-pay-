@@ -10,9 +10,16 @@ import {
 } from './directoryService.ts';
 import {
   getBankConnectorAdapterProtocol,
+  getConnectorAdapterProtocol,
   hasBankConnectorAdapter,
 } from '../../packages/looma-pay-connect/packages/connectors/src/index.js';
 import { getConnectorDiscoverySummary } from './connectorRegistry.ts';
+
+import {
+  classifyProviderTruthStatus,
+  CONNECT_PRIORITY_WAVES,
+  providerHealthMonitor,
+} from './providerStatusModel.ts';
 
 export const connectDirectoryRouter = Router();
 
@@ -41,13 +48,34 @@ connectDirectoryRouter.get('/countries/:code/banks', (req, res) => {
       typeof process !== 'undefined' && process.env?.BRANDFETCH_CLIENT_ID
         ? process.env.BRANDFETCH_CLIENT_ID
         : null;
-    const banks = getBanksByCountryWithLogos(code, { clientId }).map((bank) => ({
-      ...bank,
-      provider_id: getBankProviderId(code, bank.slug),
-      connector_protocol: getBankConnectorAdapterProtocol(bank),
-      connector_available: hasBankConnectorAdapter(bank),
-      integration_status: 'connector_built' as const,
-    }));
+    const summary = getConnectorDiscoverySummary();
+    const configuredBankSet = new Set(summary.configuredBankConnectorIds);
+
+    const banks = getBanksByCountryWithLogos(code, { clientId }).map((bank) => {
+      const providerId = getBankProviderId(code, bank.slug);
+      const protocol = getBankConnectorAdapterProtocol(bank);
+      const truth = classifyProviderTruthStatus({
+        providerId,
+        protocol,
+        configuredInRuntime: configuredBankSet.has(providerId),
+      });
+      return {
+        ...bank,
+        provider_id: providerId,
+        connector_protocol: protocol,
+        connector_available: hasBankConnectorAdapter(bank),
+        ...truth,
+        // Backward-compatible summary derived honestly from adapter_status (never inflates generic fallback)
+        integration_status:
+          truth.adapter_status === 'NATIVE_ADAPTER'
+            ? 'native_adapter_built'
+            : truth.adapter_status === 'REGIONAL_SWITCH_ADAPTER'
+              ? 'regional_switch_adapter'
+              : truth.adapter_status === 'GENERIC_FALLBACK'
+                ? 'generic_fallback_only'
+                : 'directory_only',
+      };
+    });
     return res.json({ country: code, count: banks.length, banks });
   } catch {
     return res.status(500).json({ error: 'Unable to load the country bank directory.' });
@@ -66,19 +94,50 @@ connectDirectoryRouter.get('/countries/:code/mobile-money', (req, res) => {
       return res.status(404).json({ error: 'Country not found.' });
     }
 
+    const summary = getConnectorDiscoverySummary();
+    const configuredSet = new Set(summary.configuredConnectorIds);
     const directory = getMobileMoney(code);
+    const providers = directory.providers.map((provider) => {
+      const protocol = getConnectorAdapterProtocol(provider);
+      const isInactive =
+        (provider as any).active === false ||
+        (provider as any).status === 'inactive' ||
+        (provider as any).integration_status === 'unavailable';
+      const truth = classifyProviderTruthStatus({
+        providerId: provider.id,
+        protocol,
+        configuredInRuntime: configuredSet.has(provider.id),
+        isInactive,
+      });
+      return {
+        ...provider,
+        connector_protocol: protocol,
+        ...truth,
+      };
+    });
     return res.json({
       country: code,
       country_name: directory.country_name,
       currencies: directory.currencies,
       mobile_money_available: directory.mobile_money_available,
       research_status: directory.research_status,
-      count: directory.providers.length,
-      providers: directory.providers,
+      count: providers.length,
+      providers,
     });
   } catch {
     return res.status(500).json({ error: 'Unable to load mobile-money providers.' });
   }
+});
+
+connectDirectoryRouter.get('/health', (_req, res) => {
+  const summary = getConnectorDiscoverySummary();
+  return res.json({
+    executionEnabled: summary.executionEnabled,
+    configuredCount:
+      summary.configuredConnectorIds.length + summary.configuredBankConnectorIds.length,
+    priorityWaves: CONNECT_PRIORITY_WAVES,
+    providerHealth: providerHealthMonitor.getSummary(),
+  });
 });
 
 connectDirectoryRouter.get('/mobile-money/resolve', (req, res) => {

@@ -10,12 +10,19 @@ import {
   resetRelationalLedgerTracking,
 } from './relationalLedger.ts';
 import { LoomaPayPlatformService, type SerializedPlatformState } from '../core/platform.ts';
+import { isProductionEnv } from '../core/crypto.ts';
 import {
   ADMIN_ROLE_PERMISSIONS,
   BUSINESS_ROLE_PERMISSIONS,
   hydrateAccessPolicies,
   type PermissionAction,
 } from '../core/compliance.ts';
+import { cardIssuingService, type SerializedCardIssuingState } from '../core/issuing.ts';
+import { loomaTaxService, type SerializedLoomaTaxState } from '../core/loomaTax.ts';
+import {
+  settlementAccountsService,
+  type SerializedSettlementAccountsState,
+} from '../core/settlementAccounts.ts';
 
 const STATE_ROW_ID = 'primary';
 
@@ -96,6 +103,64 @@ async function syncAccessPoliciesWithPostgres(pool: NonNullable<ReturnType<typeo
   }
 }
 
+export function assertProductionDatabaseRequirement(
+  env: Record<string, string | undefined> = process.env
+): void {
+  if (isProductionEnv(env) && !isDatabaseConfigured()) {
+    throw new Error(
+      'PostgreSQL (DATABASE_URL or Cloudflare Hyperdrive) is mandatory in production. Silent in-memory financial persistence fallback is prohibited.'
+    );
+  }
+}
+
+export async function checkDatabaseHealth(): Promise<{
+  ok: boolean;
+  backend: 'postgres' | 'memory';
+  configured: boolean;
+  ready: boolean;
+  latencyMs?: number;
+  error?: string;
+}> {
+  const configured = isDatabaseConfigured();
+  if (!configured) {
+    if (isProductionEnv()) {
+      return {
+        ok: false,
+        backend: 'memory',
+        configured: false,
+        ready: false,
+        error: 'PostgreSQL is mandatory in production.',
+      };
+    }
+    return { ok: true, backend: 'memory', configured: false, ready: true };
+  }
+  const pool = getPgPool();
+  if (!pool) {
+    return { ok: false, backend: 'postgres', configured: true, ready: false, error: 'Pool unavailable.' };
+  }
+  const started = Date.now();
+  try {
+    await pool.query('SELECT 1 AS ok');
+    return {
+      ok: persistenceReady,
+      backend: 'postgres',
+      configured: true,
+      ready: persistenceReady,
+      latencyMs: Date.now() - started,
+      ...(persistenceError ? { error: persistenceError } : {}),
+    };
+  } catch (err: any) {
+    return {
+      ok: false,
+      backend: 'postgres',
+      configured: true,
+      ready: false,
+      latencyMs: Date.now() - started,
+      error: err?.message || 'Database health query failed.',
+    };
+  }
+}
+
 export function getPersistenceStatus(): {
   backend: 'postgres' | 'memory';
   configured: boolean;
@@ -103,11 +168,16 @@ export function getPersistenceStatus(): {
   error?: string;
 } {
   const configured = isDatabaseConfigured();
+  const prod = isProductionEnv();
   return {
     backend: configured ? 'postgres' : 'memory',
     configured,
-    ready: configured ? persistenceReady : true,
-    ...(persistenceError ? { error: persistenceError } : {}),
+    ready: configured ? persistenceReady : !prod,
+    ...(persistenceError
+      ? { error: persistenceError }
+      : prod && !configured
+        ? { error: 'PostgreSQL is mandatory in production.' }
+        : {}),
   };
 }
 
@@ -119,8 +189,12 @@ export function resetPersistenceTracking(): void {
 }
 
 export async function initPostgresPersistence(
-  platform: LoomaPayPlatformService
+  platform: LoomaPayPlatformService,
+  options?: { env?: Record<string, string | undefined> }
 ): Promise<{ backend: 'postgres' | 'memory'; hydrated: boolean }> {
+  const runtimeEnv = options?.env ?? process.env;
+  assertProductionDatabaseRequirement(runtimeEnv);
+
   if (!isDatabaseConfigured()) {
     persistenceReady = true;
     persistenceError = null;
@@ -129,11 +203,15 @@ export async function initPostgresPersistence(
 
   const pool = getPgPool();
   if (!pool) {
-    persistenceReady = true;
-    return { backend: 'memory', hydrated: false };
+    persistenceReady = false;
+    persistenceError = 'PostgreSQL connection pool could not be initialized.';
+    throw new Error(persistenceError);
   }
 
   try {
+    // Verify live database connectivity on startup before accepting financial traffic.
+    await pool.query('SELECT 1');
+
     try {
       await syncAccessPoliciesWithPostgres(pool);
     } catch (policyErr: any) {
@@ -159,7 +237,15 @@ export async function initPostgresPersistence(
     );
 
     if (existing.rows.length > 0 && existing.rows[0]?.state_json) {
-      platform.hydrateState(existing.rows[0].state_json);
+      const stateJson = existing.rows[0].state_json as SerializedPlatformState & {
+        cardIssuing?: SerializedCardIssuingState;
+        loomaTax?: SerializedLoomaTaxState;
+        settlementAccounts?: SerializedSettlementAccountsState;
+      };
+      platform.hydrateState(stateJson);
+      cardIssuingService.hydrateState(stateJson.cardIssuing);
+      loomaTaxService.hydrateState(stateJson.loomaTax);
+      settlementAccountsService.hydrateState(stateJson.settlementAccounts);
       // Relational PostgreSQL tables are the authoritative ledger source of truth
       const rel = await hydrateLedgerFromRelational(platform);
       if (!rel.hydrated && (platform.ledger.listAccounts().length > 0 || platform.ledger.listJournalEntries().length > 0)) {
@@ -205,7 +291,15 @@ export async function syncStateFromPostgresIfNewer(
     updated_at: Date | string;
   }>(`SELECT state_json, updated_at FROM looma_runtime_state WHERE id = $1 LIMIT 1`, [STATE_ROW_ID]);
   if (row.rows.length > 0 && row.rows[0]?.state_json) {
-    platform.hydrateState(row.rows[0].state_json);
+    const stateJson = row.rows[0].state_json as SerializedPlatformState & {
+      cardIssuing?: SerializedCardIssuingState;
+      loomaTax?: SerializedLoomaTaxState;
+      settlementAccounts?: SerializedSettlementAccountsState;
+    };
+    platform.hydrateState(stateJson);
+    cardIssuingService.hydrateState(stateJson.cardIssuing);
+    loomaTaxService.hydrateState(stateJson.loomaTax);
+    settlementAccountsService.hydrateState(stateJson.settlementAccounts);
     await hydrateLedgerFromRelational(platform);
     lastSyncedUpdatedAtMs = new Date(row.rows[0].updated_at).getTime() || remoteMs;
     return true;

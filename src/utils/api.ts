@@ -38,7 +38,10 @@ export function getAuthToken(): string | null {
 export async function apiFetch(input: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers || {});
   const isLoginOrRegister =
-    input.startsWith('/v1/auth/login') || input.startsWith('/v1/auth/register');
+    input.startsWith('/v1/auth/login') ||
+    input.startsWith('/v1/auth/register') ||
+    input.startsWith('/v1/admin/auth/login') ||
+    input.startsWith('/v1/admin/auth/bootstrap');
   if (!isLoginOrRegister && inMemoryAuthToken && !headers.has('Authorization')) {
     headers.set('Authorization', `Bearer ${inMemoryAuthToken}`);
   }

@@ -10,6 +10,7 @@ import {
   matchesCollectionFilter,
 } from '../utils/collectionStatus';
 import { QrCodeSvg } from './QrCodeSvg';
+import { CountrySelectSheet, formatCountryRailSubtitle } from './CountrySelectSheet';
 import {
   CheckoutBrandBadge,
   CHECKOUT_ICON_OPTIONS,
@@ -50,6 +51,7 @@ import {
 import { BusinessApiKeysView } from './BusinessApiKeysView';
 import { BusinessSubscriptionsView } from './BusinessSubscriptionsView';
 import { BusinessCheckoutIntegrationView } from './BusinessCheckoutIntegrationView';
+import { BusinessStatementsSection } from './BusinessStatementsSection';
 import {
   getProvidersForType,
   findPaymentProvider,
@@ -60,7 +62,7 @@ import {
   BusinessSettlementMethodType,
   filterBusinessSettlementMethods,
 } from '../utils/businessSettlementMethods';
-import { CurrencyCode, isSupportedCurrency } from '../core/money';
+import { CURRENCIES, CurrencyCode, isSupportedCurrency } from '../core/money';
 import {
   BUSINESS_ANNUAL_REVENUE_OPTIONS,
   BUSINESS_EMPLOYEE_COUNT_OPTIONS,
@@ -609,7 +611,7 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
 
   // New Business Account & Account CRUD state
   const [newBizAccLabel, setNewBizAccLabel] = useState('');
-  const [newBizAccCurrency, setNewBizAccCurrency] = useState<'GHS' | 'USD' | 'EUR' | 'GBP'>('EUR');
+  const [newBizAccCurrency, setNewBizAccCurrency] = useState<CurrencyCode>('EUR');
   const [editingAccountId, setEditingAccountId] = useState<string | null>(null);
   const [editAccountLabel, setEditAccountLabel] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -852,9 +854,6 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
   const [txTypeFilter, setTxTypeFilter] = useState('ALL');
   const [selectedTxId, setSelectedTxId] = useState<string | null>(null);
 
-  // Reports period filter
-  const [reportPeriod, setReportPeriod] = useState<'MONTH' | 'QUARTER' | 'ALL'>('MONTH');
-
   // Business Settings & Branding form state
   const [bizDisplayName, setBizDisplayName] = useState(business?.displayName || '');
   const [bizIndustry, setBizIndustry] = useState(
@@ -881,6 +880,7 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
   const [bizPoweredByLabel, setBizPoweredByLabel] = useState(business?.poweredByLabel || 'Looma Pay');
   const [bizContactPhone, setBizContactPhone] = useState(business?.contactPhone || '');
   const [bizContactEmail, setBizContactEmail] = useState(business?.contactEmail || '');
+  const [bizBillingAddress, setBizBillingAddress] = useState(business?.billingAddress || '');
 
   useEffect(() => {
     if (business) {
@@ -901,6 +901,7 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
       setBizPoweredByLabel(business.poweredByLabel || 'Looma Pay');
       setBizContactPhone(business.contactPhone || '');
       setBizContactEmail(business.contactEmail || '');
+      setBizBillingAddress(business.billingAddress || '');
     }
   }, [
     business?.id,
@@ -922,6 +923,7 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
     business?.poweredByLabel,
     business?.contactPhone,
     business?.contactEmail,
+    business?.billingAddress,
   ]);
 
   function handleLogoFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
@@ -1559,6 +1561,7 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
           poweredByLabel: bizPoweredByLabel.trim() || 'Looma Pay',
           contactPhone: bizContactPhone.trim() || null,
           contactEmail: bizContactEmail.trim() || null,
+          billingAddress: bizBillingAddress.trim() || null,
         }),
       });
       const data = await readApiJson(res);
@@ -1574,29 +1577,6 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
     } finally {
       setSubmitting(false);
     }
-  }
-
-  function handleExportSettlementCsv() {
-    const headers = ['Date', 'Reference', 'Type', 'Currency', 'Amount', 'Fee', 'Net', 'Status'];
-    const rows = snapshot.transactions.map((t) => [
-      new Date(t.createdAt).toISOString().slice(0, 10),
-      t.reference,
-      t.transactionType,
-      t.currency,
-      t.formattedAmount,
-      t.formattedFee,
-      t.formattedNet,
-      formatStatus(t.status),
-    ]);
-    const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `looma-business-statement-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    setFeedback({ type: 'success', message: 'Downloaded business statement CSV.' });
   }
 
   const filteredBizTx = snapshot.transactions.filter((t) => {
@@ -2036,37 +2016,44 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
                 <label htmlFor="bus-pm-region" className="block text-xs font-medium text-slate-700 mb-1.5">
                   Country / Payment Rail
                 </label>
-                <select
+                <CountrySelectSheet
                   id="bus-pm-region"
+                  title="Select country"
                   value={pmRegion}
-                  onChange={(e) => handleSelectPmRegion(e.target.value)}
-                  className="w-full px-3.5 py-2.5 min-h-[44px] text-sm border border-slate-300 rounded-lg bg-white text-slate-900"
-                >
-                  {pmType === 'BANK_ACCOUNT' && (
-                    <optgroup label="Global Bank Rails">
-                      {GLOBAL_BANK_REGION_OPTIONS.map((opt) => (
-                        <option key={opt.id} value={opt.id}>
-                          {opt.label}
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
-                  <optgroup label={`Africa Directory (${connectCountries.length || 54} Countries)`}>
-                    {connectCountries.length === 0 ? (
-                      <option value={pmRegion}>
-                        {connectCountriesLoading ? 'Loading country directory...' : pmRegion}
-                      </option>
-                    ) : (
-                      connectCountries
-                        .filter((c) => pmType === 'BANK_ACCOUNT' || c.mobile_money_available)
-                        .map((c) => (
-                          <option key={c.code} value={c.code}>
-                            {c.name} ({c.currency}) · {pmType === 'BANK_ACCOUNT' ? `${c.bank_count} banks` : `${c.mobile_money_provider_count} wallets`}
-                          </option>
-                        ))
-                    )}
-                  </optgroup>
-                </select>
+                  loading={connectCountriesLoading && connectCountries.length === 0}
+                  loadingLabel="Loading country directory..."
+                  globalGroupLabel="Global Bank Rails"
+                  options={[
+                    ...connectCountries
+                      .filter((c) => pmType === 'BANK_ACCOUNT' || c.mobile_money_available)
+                      .map((c) => ({
+                        value: c.code,
+                        name: c.name,
+                        subtitle: formatCountryRailSubtitle({
+                          currency: c.currency,
+                          count: pmType === 'BANK_ACCOUNT' ? c.bank_count : c.mobile_money_provider_count,
+                          unit: pmType === 'BANK_ACCOUNT' ? ('bank' as const) : ('wallet' as const),
+                        }),
+                        flagCode: c.code,
+                        group: 'primary' as const,
+                        searchKeywords: `${c.code} ${c.currency} ${c.calling_code || ''}`,
+                      })),
+                    ...(pmType === 'BANK_ACCOUNT'
+                      ? GLOBAL_BANK_REGION_OPTIONS.map((opt) => {
+                          const railLabel = opt.bankRail.replace(/_/g, ' ');
+                          return {
+                            value: opt.id,
+                            name: opt.label,
+                            subtitle: railLabel,
+                            flagCode: opt.id,
+                            group: 'global' as const,
+                            searchKeywords: `${opt.id} ${railLabel} ${opt.label}`,
+                          };
+                        })
+                      : []),
+                  ]}
+                  onChange={(nextRegion) => handleSelectPmRegion(nextRegion)}
+                />
                 {connectCountriesError && (
                   <p className="text-[11px] text-red-600 mt-1.5">{connectCountriesError}</p>
                 )}
@@ -2756,13 +2743,14 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
                 <select
                   id="new-biz-acc-curr"
                   value={newBizAccCurrency}
-                  onChange={(e) => setNewBizAccCurrency(e.target.value as any)}
+                  onChange={(e) => setNewBizAccCurrency(e.target.value as CurrencyCode)}
                   className="w-full px-3.5 py-2.5 min-h-[44px] text-sm border border-slate-300 rounded-lg bg-white"
                 >
-                  <option value="USD">USD — US Dollar</option>
-                  <option value="EUR">EUR — Euro</option>
-                  <option value="GBP">GBP — British Pound</option>
-                  <option value="GHS">GHS — Ghana Cedi</option>
+                  {Object.values(CURRENCIES).map((cur) => (
+                    <option key={cur.code} value={cur.code}>
+                      {cur.code} — {cur.name} ({cur.symbol})
+                    </option>
+                  ))}
                 </select>
               </div>
               <button
@@ -3101,12 +3089,48 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
                 <label htmlFor="po-country" className="block text-xs font-medium text-slate-700 mb-1.5">
                   Destination Country {payoutDestType === 'BANK_ACCOUNT' ? '/ Rail' : ''}
                 </label>
-                <select
+                <CountrySelectSheet
                   id="po-country"
+                  title="Select country"
                   value={payoutCountryCode}
                   disabled={connectCountriesLoading && connectCountries.length === 0}
-                  onChange={(e) => {
-                    const nextCode = e.target.value;
+                  loading={connectCountriesLoading && connectCountries.length === 0}
+                  loadingLabel="Loading destination countries..."
+                  globalGroupLabel="Global Rails"
+                  options={[
+                    ...connectCountries
+                      .filter((c) =>
+                        payoutDestType === 'MOBILE_MONEY' ? c.mobile_money_available : c.banks_available
+                      )
+                      .map((c) => ({
+                        value: c.code,
+                        name: c.name,
+                        subtitle: formatCountryRailSubtitle({
+                          currency: c.currency,
+                          count:
+                            payoutDestType === 'MOBILE_MONEY'
+                              ? c.mobile_money_provider_count
+                              : c.bank_count,
+                          unit: payoutDestType === 'MOBILE_MONEY' ? ('wallet' as const) : ('bank' as const),
+                        }),
+                        flagCode: c.code,
+                        group: 'primary' as const,
+                        searchKeywords: `${c.code} ${c.currency} ${c.calling_code || ''}`,
+                      })),
+                    ...(payoutDestType === 'BANK_ACCOUNT'
+                      ? [
+                          {
+                            value: 'INTL',
+                            name: 'International Bank Transfer',
+                            subtitle: 'SWIFT / IBAN / ACH',
+                            flagCode: 'INTL',
+                            group: 'global' as const,
+                            searchKeywords: 'international swift iban ach global wire',
+                          },
+                        ]
+                      : []),
+                  ]}
+                  onChange={(nextCode) => {
                     setPayoutCountryCode(nextCode);
                     setPayoutProvider('');
                     setPayoutBankCode('');
@@ -3115,34 +3139,7 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
                     setPayoutMomoResolution(null);
                     setPayoutMomoResolveError(null);
                   }}
-                  className="w-full px-3.5 py-2.5 min-h-[44px] text-sm border border-slate-300 rounded-lg bg-white text-slate-900 disabled:bg-slate-50"
-                >
-                  {connectCountriesLoading && connectCountries.length === 0 ? (
-                    <option value="">Loading destination countries...</option>
-                  ) : (
-                    <>
-                      <optgroup label={`Africa Directory (${connectCountries.length} Countries)`}>
-                        {connectCountries
-                          .filter((c) =>
-                            payoutDestType === 'MOBILE_MONEY' ? c.mobile_money_available : c.banks_available
-                          )
-                          .map((c) => (
-                            <option key={c.code} value={c.code}>
-                              {c.name} ({c.currency}) ·{' '}
-                              {payoutDestType === 'MOBILE_MONEY'
-                                ? `${c.mobile_money_provider_count} MoMo`
-                                : `${c.bank_count} banks`}
-                            </option>
-                          ))}
-                      </optgroup>
-                      {payoutDestType === 'BANK_ACCOUNT' && (
-                        <optgroup label="Global Rails">
-                          <option value="INTL">International Bank Transfer (SWIFT / IBAN / ACH)</option>
-                        </optgroup>
-                      )}
-                    </>
-                  )}
-                </select>
+                />
                 {connectCountriesError && (
                   <p className="text-[11px] text-red-600 mt-1">{connectCountriesError}</p>
                 )}
@@ -4485,7 +4482,24 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
             </div>
             <button
               type="button"
-              onClick={handleExportSettlementCsv}
+              onClick={async () => {
+                try {
+                  const res = await apiFetch(
+                    `/v1/businesses/${encodeURIComponent(business.id)}/statements/export.csv`
+                  );
+                  if (!res.ok) throw new Error('Unable to export CSV statement.');
+                  const blob = await res.blob();
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `looma-business-statement-${new Date().toISOString().slice(0, 10)}.csv`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                  setFeedback({ type: 'success', message: 'Downloaded full ledger business statement CSV.' });
+                } catch (err: any) {
+                  setFeedback({ type: 'error', message: err?.message || 'Could not export CSV statement.' });
+                }
+              }}
               className="px-4 py-2 min-h-[42px] text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg inline-flex items-center justify-center gap-2 whitespace-nowrap"
             >
               <Download className="w-4 h-4" />
@@ -4689,67 +4703,13 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
 
       {/* 10. REPORTS (/business/reports) */}
       {subRoute === '/business/reports' && (
-        <div className="space-y-6">
-          <div className="p-6 bg-white rounded-2xl border border-slate-200 space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <div className="p-1 bg-slate-100 rounded-lg inline-flex items-center gap-1 self-start">
-                {[
-                  { id: 'MONTH', label: 'This Month' },
-                  { id: 'QUARTER', label: 'Quarter to Date' },
-                  { id: 'ALL', label: 'All Time' },
-                ].map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => setReportPeriod(p.id as any)}
-                    className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${
-                      reportPeriod === p.id
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    {p.label}
-                  </button>
-                ))}
-              </div>
-              <button
-                type="button"
-                onClick={handleExportSettlementCsv}
-                className="px-4 py-2.5 min-h-[42px] text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl inline-flex items-center justify-center gap-2 whitespace-nowrap"
-              >
-                <Download className="w-4 h-4" />
-                Download CSV Statement
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
-                <div className="text-xs text-slate-500">Total Collected</div>
-                <div className="text-xl font-bold font-mono text-slate-900 mt-1">
-                  {primaryMerchantAcc?.balance.formattedPosted}
-                </div>
-              </div>
-              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
-                <div className="text-xs text-slate-500">Available to Pay Out</div>
-                <div className="text-xl font-bold font-mono text-emerald-700 mt-1">
-                  {primaryMerchantAcc?.balance.formattedAvailable}
-                </div>
-              </div>
-              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
-                <div className="text-xs text-slate-500">Pending Payouts</div>
-                <div className="text-xl font-bold font-mono text-amber-700 mt-1">
-                  {primaryMerchantAcc?.balance.formattedPending}
-                </div>
-              </div>
-              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
-                <div className="text-xs text-slate-500">Completed Transactions</div>
-                <div className="text-xl font-bold font-mono text-slate-900 mt-1">
-                  {snapshot.transactions.filter((t) => t.status === 'SUCCEEDED').length}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+        <BusinessStatementsSection
+          businessId={business.id}
+          businessIcon={business.checkoutIcon}
+          businessAccent={business.checkoutAccentColor}
+          availableCurrencies={Array.from(new Set(businessAccounts.map((a) => a.currency)))}
+          onNavigate={onNavigate}
+        />
       )}
 
       {/* 11. CHECKOUT INTEGRATION (/business/integrations) */}
@@ -4849,6 +4809,22 @@ export const BusinessWorkspace: React.FC<BusinessWorkspaceProps> = ({
                     ))}
                   </select>
                 </div>
+              </div>
+
+              <div>
+                <label htmlFor="biz-billing-address" className="block text-xs font-medium text-slate-700 mb-1.5">
+                  Business Billing Address
+                </label>
+                <input
+                  id="biz-billing-address"
+                  data-testid="settings-biz-billing-address"
+                  type="text"
+                  value={bizBillingAddress}
+                  onChange={(e) => setBizBillingAddress(e.target.value)}
+                  disabled={!perms.canChangePayoutDestination}
+                  placeholder="Street, City, Region, Country"
+                  className="w-full px-3.5 py-2.5 min-h-[44px] text-sm border border-slate-300 rounded-lg disabled:bg-slate-50"
+                />
               </div>
 
               <div>

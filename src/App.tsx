@@ -30,12 +30,23 @@ import {
   Scale,
   AlertTriangle,
   FileText,
+  CreditCard,
   LogOut,
+  ChevronDown,
+  ChevronRight,
+  Layers,
+  ShieldAlert,
+  CheckCircle2,
+  UserPlus,
+  GitFork,
+  ArrowLeftRight,
+  FileCheck2,
 } from 'lucide-react';
 import { PlatformSnapshot, ProjectAppId, WorkspaceId } from './types';
 import { formatAdminRoleLabel } from './core/compliance';
 import { apiFetch, setAuthToken } from './utils/api';
 import { AuthPage } from './components/AuthPage';
+import { AdminAuthPage } from './components/AdminAuthPage';
 import { PersonalWorkspace } from './components/PersonalWorkspace';
 import { BusinessWorkspace } from './components/BusinessWorkspace';
 import { DeveloperWorkspace } from './components/CreatorAndDeveloperWorkspaces';
@@ -43,91 +54,97 @@ import { AdminWorkspace } from './components/AdminWorkspace';
 import { HostedCheckoutPage } from './components/HostedCheckoutPage';
 import { PaymentLinkPage } from './components/PaymentLinkPage';
 import { OAuthAuthorizePage } from './components/OAuthAuthorizePage';
+import { PublicInvoicePage } from './components/PublicInvoicePage';
+import { PlatformSuiteView, SuiteSection } from './components/PlatformSuiteView';
+import {
+  SessionRestoreOrbitLoader,
+  SESSION_RESTORE_MIN_DURATION_MS,
+} from './components/SessionRestoreOrbitLoader';
+import { VerificationKycKybView } from './components/VerificationKycKybView';
 
-interface NavSubItem {
-  label: string;
-  path: string;
-  icon: React.ComponentType<{ className?: string }>;
-}
+import {
+  SidebarIconKey,
+  SidebarNavSpec,
+  WORKSPACE_SIDEBAR_CONFIG,
+  getAllWorkspaceSidebarPaths,
+  groupSidebarItemsBySection,
+} from './utils/sidebarNavigation';
 
-const WORKSPACE_ROUTES: Record<
-  WorkspaceId,
-  { title: string; project: ProjectAppId; defaultPath: string; items: NavSubItem[] }
-> = {
-  personal: {
-    title: 'Personal',
-    project: 'core-pay',
-    defaultPath: '/personal',
-    items: [
-      { label: 'Home', path: '/personal', icon: Home },
-      { label: 'Add Money', path: '/personal/wallet', icon: Wallet },
-      { label: 'Accounts', path: '/personal/accounts', icon: Globe },
-      { label: 'Activity', path: '/personal/transactions', icon: ReceiptText },
-      { label: 'Send Money', path: '/personal/send', icon: Send },
-      { label: 'Bank Transfer', path: '/personal/bank-transfer', icon: Building2 },
-      { label: 'Request Money', path: '/personal/receive', icon: ArrowDownLeft },
-      { label: 'Recurring Bills', path: '/personal/subscriptions', icon: Repeat },
-      { label: 'Security', path: '/personal/security', icon: ShieldCheck },
-      { label: 'Settings', path: '/personal/settings', icon: Settings },
-    ],
-  },
-  business: {
-    title: 'Business',
-    project: 'core-pay',
-    defaultPath: '/business',
-    items: [
-      { label: 'Overview', path: '/business', icon: LayoutGrid },
-      { label: 'Checkout Integration', path: '/business/checkout', icon: Plug },
-      { label: 'Accounts', path: '/business/accounts', icon: Building2 },
-      { label: 'Banks & MoMo', path: '/business/payment-methods', icon: Landmark },
-      { label: 'Collections', path: '/business/collections', icon: Inbox },
-      { label: 'Payouts', path: '/business/payouts', icon: ArrowUpRight },
-      { label: 'Refunds', path: '/business/refunds', icon: RotateCcw },
-      { label: 'Payment Links', path: '/business/payment-links', icon: Link2 },
-      { label: 'Subscriptions', path: '/business/subscriptions', icon: Repeat },
-      { label: 'Transactions', path: '/business/transactions', icon: ReceiptText },
-      { label: 'Team', path: '/business/team', icon: Users },
-      { label: 'Reports', path: '/business/reports', icon: BarChart3 },
-      { label: 'API Keys', path: '/business/api-keys', icon: KeyRound },
-      { label: 'Settings', path: '/business/settings', icon: Settings },
-    ],
-  },
-  developers: {
-    title: 'Developers',
-    project: 'developer-portal',
-    defaultPath: '/developers',
-    items: [
-      { label: 'Overview', path: '/developers', icon: LayoutGrid },
-      { label: 'Applications', path: '/developers/apps', icon: Plug },
-      { label: 'API Keys', path: '/developers/api-keys', icon: KeyRound },
-      { label: 'Webhooks', path: '/developers/webhooks', icon: Webhook },
-      { label: 'Event Logs', path: '/developers/events', icon: Activity },
-      { label: 'API Reference', path: '/developers/documentation', icon: BookOpen },
-      { label: 'Usage', path: '/developers/usage', icon: BarChart3 },
-    ],
-  },
-  admin: {
-    title: 'Administration',
-    project: 'admin-console',
-    defaultPath: '/admin',
-    items: [
-      { label: 'Overview', path: '/admin', icon: LayoutGrid },
-      { label: 'Ledger', path: '/admin/ledger', icon: Scale },
-      { label: 'Verification Queue', path: '/admin/kyc', icon: ShieldCheck },
-      { label: 'Compliance', path: '/admin/compliance', icon: FileText },
-      { label: 'Risk Review', path: '/admin/risk', icon: AlertTriangle },
-      { label: 'Providers', path: '/admin/providers', icon: Plug },
-      { label: 'Settlements', path: '/admin/settlements', icon: ArrowUpRight },
-      { label: 'Reconciliation', path: '/admin/reconciliation', icon: Repeat },
-      { label: 'Users', path: '/admin/users', icon: Users },
-      { label: 'Accounts', path: '/admin/accounts', icon: Building2 },
-      { label: 'Transactions', path: '/admin/transactions', icon: ReceiptText },
-      { label: 'Merchants', path: '/admin/merchants', icon: ShoppingBag },
-      { label: 'Audit Trail', path: '/admin/audit', icon: Activity },
-      { label: 'Markets', path: '/admin/settings', icon: Globe },
-    ],
-  },
+const SIDEBAR_ICONS: Record<SidebarIconKey, React.ComponentType<{ className?: string }>> = {
+  Home,
+  Wallet,
+  Globe,
+  ReceiptText,
+  Send,
+  ArrowDownLeft,
+  Landmark,
+  Repeat,
+  ShieldCheck,
+  Settings,
+  LayoutGrid,
+  ShoppingBag,
+  Building2,
+  Inbox,
+  ArrowUpRight,
+  RotateCcw,
+  Link2,
+  Users,
+  BarChart3,
+  Plug,
+  KeyRound,
+  Webhook,
+  BookOpen,
+  Activity,
+  Scale,
+  AlertTriangle,
+  FileText,
+  CreditCard,
+  Layers,
+  ShieldAlert,
+  CheckCircle2,
+  UserPlus,
+  GitFork,
+  ArrowLeftRight,
+  FileCheck2,
 };
+
+function resolvePlatformSuiteSection(workspace: WorkspaceId, pathname: string): SuiteSection | null {
+  const cleaned = stripQuery(pathname);
+  if (workspace === 'personal') {
+    if (cleaned === '/personal/platform/fx' || cleaned === '/personal/platform' || cleaned === '/personal/fx-cards') {
+      return 'fx';
+    }
+    if (cleaned === '/personal/platform/beneficiaries') return 'beneficiaries';
+    if (cleaned === '/personal/platform/virtual-accounts') return 'virtual_accounts';
+    if (cleaned === '/personal/platform/cards') return 'cards';
+    return null;
+  }
+  if (workspace === 'business') {
+    if (cleaned === '/business/platform/invoices' || cleaned === '/business/platform') return 'invoices';
+    if (cleaned === '/business/platform/marketplace') return 'marketplace';
+    if (cleaned === '/business/platform/splits') return 'splits';
+    if (cleaned === '/business/platform/fx') return 'fx';
+    if (cleaned === '/business/platform/beneficiaries') return 'beneficiaries';
+    if (cleaned === '/business/platform/disputes') return 'disputes';
+    if (cleaned === '/business/platform/settlements') return 'settlements';
+    if (cleaned === '/business/platform/tax') return 'tax';
+    if (cleaned === '/business/platform/virtual-accounts') return 'virtual_accounts';
+    if (cleaned === '/business/platform/cards') return 'cards';
+    return null;
+  }
+  if (workspace === 'admin') {
+    if (cleaned === '/admin/platform/connect' || cleaned === '/admin/platform') return 'connect_truth';
+    if (cleaned === '/admin/platform/treasury') return 'treasury';
+    if (cleaned === '/admin/platform/settlement-accounts') return 'settlement_accounts';
+    if (cleaned === '/admin/platform/tax') return 'tax';
+    if (cleaned === '/admin/platform/risk-disputes') return 'risk_disputes';
+    if (cleaned === '/admin/platform/merchants') return 'marketplace';
+    if (cleaned === '/admin/platform/splits') return 'splits';
+    if (cleaned === '/admin/platform/invoices') return 'invoices';
+    return null;
+  }
+  return null;
+}
 
 function stripQuery(rawPath: string): string {
   const qIndex = rawPath.indexOf('?');
@@ -142,10 +159,14 @@ function isStandalonePortalPath(pathname: string): boolean {
 
 function parseHostedRoute(
   pathname: string
-): { mode: 'payment-link' | 'checkout' | 'oauth-authorize'; identifier: string } | null {
+): { mode: 'payment-link' | 'checkout' | 'oauth-authorize' | 'invoice'; identifier: string } | null {
   const cleaned = stripQuery(pathname);
   if (cleaned === '/oauth/authorize' || cleaned === '/connect/oauth/authorize') {
     return { mode: 'oauth-authorize', identifier: 'authorize' };
+  }
+  const invoiceMatch = cleaned.match(/^\/invoice\/([^/]+)$/);
+  if (invoiceMatch) {
+    return { mode: 'invoice', identifier: decodeURIComponent(invoiceMatch[1]) };
   }
   const payMatch = cleaned.match(/^\/pay\/([^/]+)$/);
   if (payMatch) {
@@ -166,14 +187,23 @@ function normalizePath(rawPath: string): string {
   const qIndex = rawPath.indexOf('?');
   const query = qIndex >= 0 ? rawPath.slice(qIndex) : '';
   const cleaned = stripQuery(rawPath);
-  if (cleaned === '/' || cleaned === '/auth' || cleaned === '/login' || cleaned === '/signup') {
+  if (
+    cleaned === '/' ||
+    cleaned === '/auth' ||
+    cleaned === '/login' ||
+    cleaned === '/signup' ||
+    cleaned === '/admin/login'
+  ) {
     return cleaned;
   }
   if (isPublicHostedPath(cleaned)) {
     return `${cleaned}${query}`;
   }
   if (cleaned.startsWith('/creator')) return '/personal';
-  const allValidPaths = Object.values(WORKSPACE_ROUTES).flatMap((w) => w.items.map((i) => i.path));
+  if (cleaned === '/personal/fx-cards' || cleaned === '/personal/platform') return '/personal/platform/fx';
+  if (cleaned === '/business/platform') return '/business/platform/invoices';
+  if (cleaned === '/admin/platform') return '/admin/platform/connect';
+  const allValidPaths = getAllWorkspaceSidebarPaths();
   if (allValidPaths.includes(cleaned)) return cleaned;
   if (cleaned === '/business/connect') return '/business/api-keys';
   if (cleaned.startsWith('/business')) return '/business';
@@ -217,9 +247,8 @@ export function App() {
   const [loading, setLoading] = useState<boolean>(() => isStandalonePortalPath(window.location.pathname));
   const [error, setError] = useState<string | null>(null);
   const [switchingUser, setSwitchingUser] = useState<boolean>(false);
-  const [sidebarOpen, setSidebarOpen] = useState<boolean>(() =>
-    typeof window !== 'undefined' ? window.innerWidth >= 768 : false
-  );
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(false);
+  const [platformSuiteOpen, setPlatformSuiteOpen] = useState<boolean>(true);
 
   const isStandalonePortal = isStandalonePortalPath(currentPath);
   const hostedRoute = parseHostedRoute(currentPath);
@@ -251,6 +280,16 @@ export function App() {
       return;
     }
     let cancelled = false;
+    const minVisibleMs = isPublicHostedPath(window.location.pathname)
+      ? 0
+      : SESSION_RESTORE_MIN_DURATION_MS;
+    const minDelay =
+      minVisibleMs > 0
+        ? new Promise<void>((resolve) => {
+            window.setTimeout(resolve, minVisibleMs);
+          })
+        : Promise.resolve();
+
     async function restoreSession() {
       try {
         const res = await apiFetch('/v1/auth/session');
@@ -270,6 +309,7 @@ export function App() {
       } catch {
         // Stay on auth page if session check fails
       } finally {
+        await minDelay;
         if (!cancelled) setSessionRestoring(false);
       }
     }
@@ -286,7 +326,8 @@ export function App() {
     async function loadPortalSnapshot() {
       try {
         setLoading(true);
-        const res = await apiFetch('/v1/auth/session');
+        const isAdminPortal = stripQuery(window.location.pathname).startsWith('/admin');
+        const res = await apiFetch(isAdminPortal ? '/v1/auth/session?scope=admin' : '/v1/auth/session');
         if (!res.ok) {
           setAuthToken(null);
           throw new Error('Unable to load portal right now.');
@@ -325,6 +366,20 @@ export function App() {
     }
   }, [isStandalonePortal, hostedRoute, isAuthenticated, snapshot, currentPath]);
 
+  // Redirect already-authenticated Admin officers from /admin/login into /admin
+  useEffect(() => {
+    if (
+      stripQuery(currentPath) === '/admin/login' &&
+      isAuthenticated &&
+      snapshot &&
+      snapshot.activePermissions.canAccessAdmin &&
+      snapshot.user.adminRole !== 'NONE'
+    ) {
+      window.history.replaceState({}, '', '/admin');
+      setCurrentPath('/admin');
+    }
+  }, [currentPath, isAuthenticated, snapshot]);
+
   // Track last visited workspace route so "Back to Business" always returns cleanly
   useEffect(() => {
     if (!hostedRoute && (currentPath.startsWith('/business') || currentPath.startsWith('/personal'))) {
@@ -338,7 +393,8 @@ export function App() {
 
   async function refreshAuthenticatedSnapshot() {
     try {
-      const res = await apiFetch('/v1/platform/snapshot');
+      const isAdminPortal = stripQuery(window.location.pathname).startsWith('/admin');
+      const res = await apiFetch(isAdminPortal ? '/v1/platform/snapshot?scope=admin' : '/v1/platform/snapshot');
       if (res.ok) {
         const data = await res.json();
         setSnapshot(data);
@@ -350,18 +406,19 @@ export function App() {
 
   function navigateTo(path: string) {
     const target = normalizePath(path);
+    const shouldCloseDrawer = typeof window !== 'undefined' && window.innerWidth < 768;
     if (!isPublicHostedPath(target) && !isStandalonePortal && isAuthenticated && snapshot) {
       const expectedPrefix = snapshot.user.accountType === 'BUSINESS' ? '/business' : '/personal';
       if (!target.startsWith(expectedPrefix)) {
         window.history.pushState({}, '', expectedPrefix);
         setCurrentPath(expectedPrefix);
-        setSidebarOpen(false);
+        if (shouldCloseDrawer) setSidebarOpen(false);
         return;
       }
     }
     window.history.pushState({}, '', target);
     setCurrentPath(target);
-    setSidebarOpen(false);
+    if (shouldCloseDrawer) setSidebarOpen(false);
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
 
@@ -370,13 +427,29 @@ export function App() {
     setSnapshot(params.snapshot);
     setIsAuthenticated(true);
     setError(null);
+    setSidebarOpen(false);
     const homePath = params.snapshot.user.accountType === 'BUSINESS' ? '/business' : '/personal';
     window.history.pushState({}, '', homePath);
     setCurrentPath(homePath);
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
 
+  function handleAdminAuthenticated(params: { token: string; snapshot: PlatformSnapshot }) {
+    setAuthToken(params.token);
+    setSnapshot(params.snapshot);
+    setIsAuthenticated(true);
+    setError(null);
+    setSidebarOpen(false);
+    const cleaned = stripQuery(currentPath);
+    const targetAdminPath =
+      cleaned.startsWith('/admin') && cleaned !== '/admin/login' ? currentPath : '/admin';
+    window.history.pushState({}, '', targetAdminPath);
+    setCurrentPath(targetAdminPath);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+
   async function handleSignOut() {
+    const wasAdminRoute = stripQuery(currentPath).startsWith('/admin');
     try {
       await apiFetch('/v1/auth/logout', { method: 'POST' });
     } catch {
@@ -391,8 +464,9 @@ export function App() {
     } catch {
       // Ignore storage errors
     }
-    window.history.pushState({}, '', '/auth');
-    setCurrentPath('/auth');
+    const nextAuthPath = wasAdminRoute ? '/admin/login' : '/auth';
+    window.history.pushState({}, '', nextAuthPath);
+    setCurrentPath(nextAuthPath);
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
 
@@ -430,6 +504,8 @@ export function App() {
             ? '/business/api-keys'
             : hostedRoute.mode === 'checkout'
             ? '/business/checkout'
+            : hostedRoute.mode === 'invoice'
+            ? '/business/platform/invoices'
             : '/business/payment-links'
           : hostedRoute.mode === 'checkout'
           ? '/personal/accounts'
@@ -473,6 +549,16 @@ export function App() {
       );
     }
 
+    if (hostedRoute.mode === 'invoice') {
+      return (
+        <PublicInvoicePage
+          token={hostedRoute.identifier}
+          onPaymentCompleted={refreshAuthenticatedSnapshot}
+          onBack={handleHostedBack}
+        />
+      );
+    }
+
     if (hostedRoute.mode === 'payment-link') {
       return (
         <PaymentLinkPage
@@ -496,15 +582,57 @@ export function App() {
     );
   }
 
-  if (!isStandalonePortal && sessionRestoring) {
-    return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-        <div className="text-sm font-medium text-slate-500">Restoring your session...</div>
-      </div>
-    );
+  const isAdminRoute = stripQuery(currentPath).startsWith('/admin');
+
+  if (isAdminRoute) {
+    if (loading && !snapshot) {
+      return <SessionRestoreOrbitLoader />;
+    }
+    if (
+      !isAuthenticated ||
+      !snapshot ||
+      !snapshot.activePermissions.canAccessAdmin ||
+      snapshot.user.adminRole === 'NONE'
+    ) {
+      return (
+        <AdminAuthPage
+          currentUser={isAuthenticated && snapshot ? snapshot.user : null}
+          onAuthenticated={handleAdminAuthenticated}
+          onNavigateToStandardAuth={() => {
+            window.history.pushState({}, '', '/auth');
+            setCurrentPath('/auth');
+            window.scrollTo({ top: 0, behavior: 'auto' });
+          }}
+          onReturnToUserWorkspace={
+            isAuthenticated && snapshot
+              ? () => {
+                  const home = snapshot.user.accountType === 'BUSINESS' ? '/business' : '/personal';
+                  window.history.pushState({}, '', home);
+                  setCurrentPath(home);
+                  window.scrollTo({ top: 0, behavior: 'auto' });
+                }
+              : undefined
+          }
+          onSignOutCurrentSession={async () => {
+            try {
+              await apiFetch('/v1/auth/logout', { method: 'POST' });
+            } catch {
+              // Best-effort revocation
+            }
+            setAuthToken(null);
+            setSnapshot(null);
+            setIsAuthenticated(false);
+          }}
+        />
+      );
+    }
   }
 
-  // Shared Authentication Page for all unauthenticated users
+  if (!isStandalonePortal && sessionRestoring) {
+    return <SessionRestoreOrbitLoader />;
+  }
+
+  // Shared Authentication Page for all unauthenticated Personal & Business users
   if (!isAuthenticated || !snapshot) {
     return (
       <AuthPage
@@ -521,7 +649,7 @@ export function App() {
     ? 'business'
     : 'personal';
 
-  const workspaceConfig = WORKSPACE_ROUTES[activeWorkspace];
+  const workspaceConfig = WORKSPACE_SIDEBAR_CONFIG[activeWorkspace];
   const activeProject: ProjectAppId = workspaceConfig.project;
 
   const brandWordmark =
@@ -558,6 +686,88 @@ export function App() {
           { label: 'Risk', path: '/admin/risk', icon: AlertTriangle },
         ];
 
+  const sidebarSections = groupSidebarItemsBySection(workspaceConfig.items);
+
+  const renderSidebarNavItem = (item: SidebarNavSpec) => {
+    const Icon = SIDEBAR_ICONS[item.iconKey];
+    if (item.children && item.children.length > 0) {
+      const groupHasActive = item.children.some((c) => currentPath === c.path);
+      return (
+        <div key={item.path} className="space-y-0.5 py-0.5">
+          <button
+            type="button"
+            aria-expanded={platformSuiteOpen}
+            onClick={() => setPlatformSuiteOpen((prev) => !prev)}
+            className={`w-full px-3 py-2.5 min-h-[42px] flex items-center justify-between gap-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
+              groupHasActive
+                ? 'text-blue-700 font-semibold'
+                : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900'
+            }`}
+          >
+            <span className="flex items-center gap-3 min-w-0">
+              <Icon
+                className={`w-4 h-4 shrink-0 ${groupHasActive ? 'text-blue-600' : 'text-slate-400'}`}
+              />
+              <span className="truncate">{item.label}</span>
+            </span>
+            {platformSuiteOpen ? (
+              <ChevronDown className="w-4 h-4 shrink-0 text-slate-400" />
+            ) : (
+              <ChevronRight className="w-4 h-4 shrink-0 text-slate-400" />
+            )}
+          </button>
+          {platformSuiteOpen && (
+            <div className="pl-4 flex flex-col gap-0.5">
+              {item.children.map((child) => {
+                const ChildIcon = SIDEBAR_ICONS[child.iconKey];
+                const childActive = currentPath === child.path;
+                return (
+                  <a
+                    key={child.path}
+                    href={child.path}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigateTo(child.path);
+                    }}
+                    className={`px-3 py-2 min-h-[38px] flex items-center gap-2.5 rounded-lg text-[13px] font-medium transition-colors whitespace-nowrap ${
+                      childActive
+                        ? 'bg-blue-50 text-blue-700 font-semibold'
+                        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                    }`}
+                  >
+                    <ChildIcon
+                      className={`w-3.5 h-3.5 shrink-0 ${childActive ? 'text-blue-600' : 'text-slate-400'}`}
+                    />
+                    <span className="truncate">{child.label}</span>
+                  </a>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      );
+    }
+    const active = currentPath === item.path;
+    return (
+      <a
+        key={item.path}
+        href={item.path}
+        onClick={(e) => {
+          e.preventDefault();
+          navigateTo(item.path);
+        }}
+        className={`px-3 py-2.5 min-h-[42px] flex items-center gap-3 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
+          active
+            ? 'bg-blue-50 text-blue-700 font-semibold'
+            : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+        }`}
+      >
+        <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-blue-600' : 'text-slate-400'}`} />
+        <span className="truncate">{item.label}</span>
+      </a>
+    );
+  };
+
   const renderSidebarNavigationContent = (idSuffix: string) => (
     <div className="flex flex-col justify-between h-full">
       <div className="space-y-4">
@@ -569,36 +779,25 @@ export function App() {
         )}
 
         {/* Navigation Links */}
-        <nav aria-label={`${workspaceConfig.title} pages`} className="flex flex-col gap-1">
-          {workspaceConfig.items.map((item) => {
-            const Icon = item.icon;
-            const active = currentPath === item.path;
-            return (
-              <a
-                key={item.path}
-                href={item.path}
-                onClick={(e) => {
-                  e.preventDefault();
-                  navigateTo(item.path);
-                }}
-                className={`px-3 py-2.5 min-h-[42px] flex items-center gap-3 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
-                  active
-                    ? 'bg-blue-50 text-blue-700 font-semibold'
-                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                }`}
-              >
-                <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-blue-600' : 'text-slate-400'}`} />
-                <span className="truncate">{item.label}</span>
-              </a>
-            );
-          })}
+        <nav aria-label={`${workspaceConfig.title} pages`} className="flex flex-col gap-3">
+          {sidebarSections.map((group, idx) => (
+            <div
+              key={group.title}
+              className={idx > 0 ? 'pt-3 border-t border-slate-100 flex flex-col gap-1' : 'flex flex-col gap-1'}
+            >
+              <div className="px-3 pb-0.5 text-[11px] font-medium text-slate-400">
+                {group.title}
+              </div>
+              {group.items.map(renderSidebarNavItem)}
+            </div>
+          ))}
         </nav>
       </div>
 
       {/* Signed-In User Card */}
       {snapshot && (
         <div className="pt-4 mt-6 border-t border-slate-200 space-y-3">
-          {isStandalonePortal ? (
+          {activeProject === 'developer-portal' ? (
             <>
               <div>
                 <label
@@ -623,11 +822,7 @@ export function App() {
               </div>
               <div className="text-xs text-slate-500 space-y-0.5 px-0.5">
                 <div className="font-medium text-slate-700 truncate">{snapshot.user.email}</div>
-                <div>
-                  {activeProject === 'admin-console'
-                    ? `Role: ${formatAdminRoleLabel(snapshot.user.adminRole)}`
-                    : formatRoleLabel(snapshot.activeBusinessRole)}
-                </div>
+                <div>{formatRoleLabel(snapshot.activeBusinessRole)}</div>
               </div>
             </>
           ) : (
@@ -638,7 +833,9 @@ export function App() {
                 </div>
                 <div className="text-xs text-slate-500 truncate">{snapshot.user.email}</div>
                 <div className="text-xs text-slate-500 pt-0.5">
-                  {activeWorkspace === 'business'
+                  {activeProject === 'admin-console'
+                    ? `Role: ${formatAdminRoleLabel(snapshot.user.adminRole)}`
+                    : activeWorkspace === 'business'
                     ? `${snapshot.businesses[0]?.displayName || 'Business'} · ${formatRoleLabel(snapshot.activeBusinessRole)}`
                     : 'Personal Account'}
                 </div>
@@ -766,42 +963,82 @@ export function App() {
             </div>
           )}
 
-          {!loading && snapshot && (
-            <>
-              {activeWorkspace === 'personal' && (
-                <PersonalWorkspace
-                  snapshot={snapshot}
-                  subRoute={currentPath}
-                  onNavigate={navigateTo}
-                  onRefreshSnapshot={setSnapshot}
-                />
-              )}
-              {activeWorkspace === 'business' && (
-                <BusinessWorkspace
-                  snapshot={snapshot}
-                  subRoute={currentPath}
-                  onNavigate={navigateTo}
-                  onRefreshSnapshot={setSnapshot}
-                />
-              )}
-              {activeWorkspace === 'developers' && (
-                <DeveloperWorkspace
-                  snapshot={snapshot}
-                  subRoute={currentPath}
-                  onNavigate={navigateTo}
-                  onRefreshSnapshot={setSnapshot}
-                />
-              )}
-              {activeWorkspace === 'admin' && (
-                <AdminWorkspace
-                  snapshot={snapshot}
-                  subRoute={currentPath}
-                  onRefreshSnapshot={setSnapshot}
-                  onSwitchUser={handleSwitchAuthUser}
-                />
-              )}
-            </>
-          )}
+          {!loading && snapshot && (() => {
+            const platformSuiteSection = resolvePlatformSuiteSection(activeWorkspace, currentPath);
+            return (
+              <>
+                {activeWorkspace === 'personal' &&
+                  (currentPath === '/personal/kyc' ? (
+                    <VerificationKycKybView
+                      mode="kyc"
+                      snapshot={snapshot}
+                      onRefreshSnapshot={setSnapshot}
+                    />
+                  ) : platformSuiteSection ? (
+                    <PlatformSuiteView
+                      mode="personal"
+                      section={platformSuiteSection}
+                      snapshot={snapshot}
+                      onRefreshSnapshot={setSnapshot}
+                    />
+                  ) : (
+                    <PersonalWorkspace
+                      snapshot={snapshot}
+                      subRoute={currentPath}
+                      onNavigate={navigateTo}
+                      onRefreshSnapshot={setSnapshot}
+                    />
+                  ))}
+                {activeWorkspace === 'business' &&
+                  (currentPath === '/business/kyb' ? (
+                    <VerificationKycKybView
+                      mode="kyb"
+                      snapshot={snapshot}
+                      onRefreshSnapshot={setSnapshot}
+                    />
+                  ) : platformSuiteSection ? (
+                    <PlatformSuiteView
+                      mode="business"
+                      section={platformSuiteSection}
+                      snapshot={snapshot}
+                      onRefreshSnapshot={setSnapshot}
+                    />
+                  ) : (
+                    <BusinessWorkspace
+                      snapshot={snapshot}
+                      subRoute={currentPath}
+                      onNavigate={navigateTo}
+                      onRefreshSnapshot={setSnapshot}
+                    />
+                  ))}
+                {activeWorkspace === 'developers' && (
+                  <DeveloperWorkspace
+                    snapshot={snapshot}
+                    subRoute={currentPath}
+                    onNavigate={navigateTo}
+                    onRefreshSnapshot={setSnapshot}
+                  />
+                )}
+                {activeWorkspace === 'admin' &&
+                  (platformSuiteSection ? (
+                    <PlatformSuiteView
+                      mode="admin"
+                      section={platformSuiteSection}
+                      snapshot={snapshot}
+                      onRefreshSnapshot={setSnapshot}
+                    />
+                  ) : (
+                    <AdminWorkspace
+                      snapshot={snapshot}
+                      subRoute={currentPath}
+                      onNavigate={navigateTo}
+                      onRefreshSnapshot={setSnapshot}
+                      onSwitchUser={handleSwitchAuthUser}
+                    />
+                  ))}
+              </>
+            );
+          })()}
         </main>
       </div>
 

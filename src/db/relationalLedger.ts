@@ -22,6 +22,18 @@ import {
 } from '../core/ledgerReconciliation';
 import { formatMoney, isSupportedCurrency, type CurrencyCode } from '../core/money';
 import type { LoomaPayPlatformService, SerializedPlatformState } from '../core/platform';
+import { cardIssuingService } from '../core/issuing';
+import { loomaTaxService } from '../core/loomaTax';
+import { settlementAccountsService } from '../core/settlementAccounts';
+
+function assertSupportedLedgerCurrency(rawCurrency: string, context: string): CurrencyCode {
+  if (!isSupportedCurrency(rawCurrency)) {
+    throw new Error(
+      `Unsupported ledger currency '${rawCurrency}' encountered while reading ${context}. Silent fallback to USD is prohibited.`
+    );
+  }
+  return rawCurrency;
+}
 
 const STATE_ROW_ID = 'primary';
 
@@ -134,7 +146,7 @@ export async function readRelationalLedgerFromPostgres(): Promise<RelationalLedg
 
   const linesByEntry = new Map<string, SerializedLedgerLine[]>();
   for (const row of lineRes.rows) {
-    const currency = isSupportedCurrency(row.currency) ? row.currency : 'USD';
+    const currency = assertSupportedLedgerCurrency(row.currency, `journal_line ${row.id}`);
     const list = linesByEntry.get(row.journalEntryId) || [];
     list.push({
       id: row.id,
@@ -155,7 +167,7 @@ export async function readRelationalLedgerFromPostgres(): Promise<RelationalLedg
     name: row.name,
     accountClass: row.accountClass,
     normalBalance: row.normalBalance || getNormalBalanceForClass(row.accountClass),
-    currency: isSupportedCurrency(row.currency) ? row.currency : 'USD',
+    currency: assertSupportedLedgerCurrency(row.currency, `ledger_account ${row.id}`),
     financialAccountId: row.financialAccountId ?? undefined,
     isSystemAccount: Boolean(row.isSystemAccount),
     allowNegativeBalance: Boolean(row.allowNegativeBalance),
@@ -168,7 +180,7 @@ export async function readRelationalLedgerFromPostgres(): Promise<RelationalLedg
     entryNumber: row.entryNumber,
     transactionId: row.transactionId,
     accountingPeriodCode: row.accountingPeriodCode,
-    currency: isSupportedCurrency(row.currency) ? row.currency : 'USD',
+    currency: assertSupportedLedgerCurrency(row.currency, `journal_entry ${row.id}`),
     totalDebitMinor: row.totalDebitMinor,
     totalCreditMinor: row.totalCreditMinor,
     description: row.description,
@@ -361,6 +373,13 @@ export async function commitRelationalLedgerAndSnapshot(
     }
   }
 
+  const persistedSnapshot = {
+    ...snapshot,
+    cardIssuing: cardIssuingService.exportState(),
+    loomaTax: loomaTaxService.exportState(),
+    settlementAccounts: settlementAccountsService.exportState(),
+  };
+
   statements.push({
     text: `INSERT INTO looma_runtime_state (id, schema_version, state_json, updated_at)
            VALUES ($1, $2, $3::jsonb, NOW())
@@ -369,7 +388,7 @@ export async function commitRelationalLedgerAndSnapshot(
                  state_json = EXCLUDED.state_json,
                  updated_at = NOW()
            RETURNING updated_at`,
-    values: [STATE_ROW_ID, snapshot.schemaVersion, JSON.stringify(snapshot)],
+    values: [STATE_ROW_ID, snapshot.schemaVersion, JSON.stringify(persistedSnapshot)],
   });
 
   const results = await runAtomicSqlTransaction(statements);
@@ -672,7 +691,7 @@ export async function readRelationalAdminLedgerView(
       const holds = holdsByAcc.get(b.ledgerAccountId) ?? 0n;
       const resv = resByAcc.get(b.ledgerAccountId) ?? 0n;
       const avail = BigInt(b.postedBalanceMinor) - holds - resv;
-      const ccy: CurrencyCode = isSupportedCurrency(b.currency) ? b.currency : 'USD';
+      const ccy: CurrencyCode = assertSupportedLedgerCurrency(b.currency, `trial balance account ${b.ledgerAccountId}`);
       return {
         id: b.ledgerAccountId,
         code: b.code,
@@ -693,7 +712,7 @@ export async function readRelationalAdminLedgerView(
       };
     }),
     journalEntries: relational.entries.map((je) => {
-      const entryCcy: CurrencyCode = isSupportedCurrency(je.currency) ? je.currency : 'USD';
+      const entryCcy: CurrencyCode = assertSupportedLedgerCurrency(je.currency, `admin journal entry ${je.id}`);
       return {
         id: je.id,
         entryNumber: je.entryNumber,

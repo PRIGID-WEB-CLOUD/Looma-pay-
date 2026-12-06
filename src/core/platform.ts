@@ -13,6 +13,19 @@ import {
 import { calculateTransferFeeQuote } from './transferFee';
 import { formatMaskedPaymentIdentifier } from './paymentProviders';
 import {
+  maskDocumentIdentifier,
+  validateKybSubmission,
+  validateKycSubmission,
+  type KybSubmissionInput,
+} from '../utils/verification';
+import {
+  encryptSecret,
+  decryptSecret,
+  isEncryptedSecret,
+  resolveSessionSigningSecret,
+  isProductionEnv,
+} from './crypto';
+import {
   DoubleEntryLedgerEngine,
   JournalEntryRecord,
   AccountBalanceView,
@@ -30,11 +43,13 @@ import {
   TransactionType,
   TransactionStatus,
   COUNTRY_REGISTRY,
+  type CountryMarketConfig,
   BusinessRole,
   AdminRole,
   PermissionAction,
   BUSINESS_ROLE_PERMISSIONS,
   ADMIN_ROLE_PERMISSIONS,
+  formatAdminRoleLabel,
   hydrateAccessPolicies,
   hasBusinessPermission,
   hasAdminPermission,
@@ -202,6 +217,9 @@ export function sanitizeCustomLogoUrl(raw?: string | null): string | undefined {
     if (!SAFE_DATA_IMAGE_URL_RE.test(trimmed)) {
       throw new Error('Custom logo uploads must be PNG, JPEG, WebP, or GIF images.');
     }
+    return trimmed;
+  }
+  if (/^\/[A-Za-z0-9._/-]+\.(svg|png|jpe?g|webp|gif)$/i.test(trimmed) && !trimmed.includes('..')) {
     return trimmed;
   }
   if (/[\s\u0000-\u001F]/.test(trimmed) || trimmed.length > 512) {
@@ -387,6 +405,7 @@ export interface BusinessProfile {
   poweredByLabel?: string;
   contactPhone?: string;
   contactEmail?: string;
+  billingAddress?: string;
   defaultSuccessUrl?: string;
   defaultCancelUrl?: string;
   defaultExpiresInMinutes?: number;
@@ -481,7 +500,22 @@ export interface PaymentIntentRecord {
   feeMinor?: string;
   lineItems?: CheckoutLineItem[];
   description: string;
-  status: 'CREATED' | 'REQUIRES_ACTION' | 'PROCESSING' | 'SUCCEEDED' | 'FAILED' | 'CANCELLED' | 'EXPIRED';
+  status:
+    | 'CREATED'
+    | 'REQUIRES_ACTION'
+    | 'PROCESSING'
+    | 'AUTHORIZED'
+    | 'SUCCEEDED'
+    | 'FAILED'
+    | 'CANCELLED'
+    | 'EXPIRED'
+    | 'REVERSED';
+  authorizedAt?: string;
+  capturedMinor?: string;
+  refundedMinor?: string;
+  providerId?: string;
+  providerTransactionId?: string;
+  providerEvidence?: Record<string, unknown>[];
   isAccountDefault: boolean;
   deletable: boolean;
   paymentsCount: number;
@@ -699,6 +733,29 @@ export interface KycCaseRecord {
   decidedAt?: string;
 }
 
+export interface KybCaseRecord {
+  id: string;
+  businessId: string;
+  userId: string;
+  submittedByName: string;
+  submittedByEmail: string;
+  legalName: string;
+  registrationNumber: string;
+  taxId: string;
+  entityType: string;
+  countryCode: string;
+  registeredAddress: string;
+  beneficialOwnerName: string;
+  beneficialOwnerOwnershipPct: number;
+  beneficialOwnerIdMasked: string;
+  incorporationDocumentRef?: string;
+  websiteUrl?: string;
+  status: 'IN_REVIEW' | 'APPROVED' | 'REJECTED';
+  reviewerNotes?: string;
+  submittedAt: string;
+  decidedAt?: string;
+}
+
 export interface RiskAlertRecord {
   id: string;
   subjectType: 'USER' | 'BUSINESS' | 'TRANSACTION';
@@ -735,7 +792,6 @@ export interface ProviderAdapterStatus {
   capabilities: ('COLLECTIONS' | 'PAYOUTS' | 'REFUNDS' | 'WEBHOOKS')[];
   implementationStatus:
     | 'IMPLEMENTED_AND_TESTED_SIMULATED'
-    | 'WAITING_EXTERNAL_PARTNER_INTEGRATION'
     | 'WAITING_REGULATORY_APPROVAL';
   liveMoneyEnabled: false; // Strictly false per Rule #12
   settlementAccountCode: string;
@@ -767,6 +823,16 @@ export interface SubscriptionRecord {
   nextBillingDate: string;
   sourceAccountId: string;
   lastChargedAt?: string;
+}
+
+export class AdminAuthError extends Error {
+  public readonly statusCode: number;
+
+  constructor(message: string, statusCode: number) {
+    super(message);
+    this.name = 'AdminAuthError';
+    this.statusCode = statusCode;
+  }
 }
 
 export class LoomaPayPlatformService {
@@ -803,6 +869,7 @@ export class LoomaPayPlatformService {
   private oauthAccessTokenIndex = new Map<string, string>(); // accessTokenHash -> tokenId
   private oauthRefreshTokenIndex = new Map<string, string>(); // refreshTokenHash -> tokenId
   private kycCases = new Map<string, KycCaseRecord>();
+  private kybCases = new Map<string, KybCaseRecord>();
   private riskAlerts = new Map<string, RiskAlertRecord>();
   private auditLogs: AuditLogRecord[] = [];
   private idempotencyStore = new Map<string, { status: number; body: unknown }>();
@@ -810,12 +877,33 @@ export class LoomaPayPlatformService {
   private passwordHashes = new Map<string, string>(); // userId -> "saltHex:scryptHashHex"
   private sessions = new Map<string, { userId: string; createdAt: number }>();
   private revokedTokens = new Set<string>();
+  private processedProviderEvents = new Map<
+    string,
+    { providerId: string; eventId: string; referenceId?: string; status: string; receivedAt: string }
+  >();
+  private marketOverrides = new Map<
+    string,
+    {
+      launchStatus?: CountryMarketConfig['launchStatus'];
+      singleTxLimitMinor?: string;
+      dailyLimitMinor?: string;
+    }
+  >();
   private getSessionSigningSecret(): string {
-    return process.env.SESSION_SIGNING_SECRET || 'looma_pay_sandbox_session_signing_key_v1';
+    return resolveSessionSigningSecret();
   }
 
-  private getApiKeyMasterKey(): Buffer {
-    return crypto.createHash('sha256').update(this.getSessionSigningSecret()).digest();
+  private resolveWebhookSigningSecret(endpointId: string): string {
+    const stored = this.webhookSecrets.get(endpointId);
+    if (stored) {
+      return isEncryptedSecret(stored) ? decryptSecret(stored, { aad: `webhook:${endpointId}` }).plaintext : stored;
+    }
+    const envSecret = (process.env.WEBHOOK_SIGNING_SECRET || '').trim();
+    if (envSecret) return envSecret;
+    if (isProductionEnv()) {
+      throw new Error('WEBHOOK_SIGNING_SECRET is required in production when endpoint secret is missing.');
+    }
+    return 'whsec_looma_sandbox_signing_secret_key';
   }
 
   private activeUserId: string = '';
@@ -843,11 +931,7 @@ export class LoomaPayPlatformService {
   }
 
   private encryptKeyMaterial(plaintext: string): string {
-    const iv = crypto.randomBytes(12);
-    const cipher = crypto.createCipheriv('aes-256-gcm', this.getApiKeyMasterKey(), iv);
-    const encrypted = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
-    const tag = cipher.getAuthTag();
-    return `${iv.toString('hex')}:${tag.toString('hex')}:${encrypted.toString('hex')}`;
+    return encryptSecret(plaintext, { aad: 'looma:api-key' });
   }
 
   private maskApiKeyToken(token: string, prefix: string): string {
@@ -885,6 +969,7 @@ export class LoomaPayPlatformService {
     action: string;
     resourceType: string;
     resourceId: string;
+    ipAddress?: string;
     mfaVerified?: boolean;
     details: Record<string, unknown>;
   }): AuditLogRecord {
@@ -903,7 +988,7 @@ export class LoomaPayPlatformService {
       action: params.action,
       resourceType: params.resourceType,
       resourceId: params.resourceId,
-      ipAddress: '197.251.128.44',
+      ipAddress: params.ipAddress || 'unknown',
       mfaVerified: params.mfaVerified ?? true,
       details: params.details,
       immutableHash,
@@ -995,10 +1080,7 @@ export class LoomaPayPlatformService {
     for (const ep of this.webhookEndpoints.values()) {
       if (businessId && ep.businessId && ep.businessId !== businessId) continue;
       if (ep.status === 'ACTIVE' && (ep.subscribedEvents.includes('*') || ep.subscribedEvents.includes(eventType))) {
-        const secret =
-          this.webhookSecrets.get(ep.id) ||
-          process.env.WEBHOOK_SIGNING_SECRET ||
-          'whsec_looma_sandbox_signing_secret_key';
+        const secret = this.resolveWebhookSigningSecret(ep.id);
         const signature = signWebhookPayload({
           payloadJson,
           secret,
@@ -2356,6 +2438,143 @@ export class LoomaPayPlatformService {
     });
 
     return { user, token };
+  }
+
+  public hasConfiguredAdminAccount(): boolean {
+    return Array.from(this.users.values()).some(
+      (u) => u.status === 'ACTIVE' && u.adminRole !== 'NONE'
+    );
+  }
+
+  public authenticateAdminWithPassword(email: string, password: string): { user: PayUser; token: string } {
+    const normalizedEmail = (email || '').trim().toLowerCase();
+    const user = Array.from(this.users.values()).find(
+      (u) => u.email.toLowerCase() === normalizedEmail
+    );
+    if (!user) {
+      throw new AdminAuthError('Invalid administrator email or password.', 401);
+    }
+    const storedHash = this.passwordHashes.get(user.id);
+    if (!storedHash || !this.verifyPassword(password, storedHash)) {
+      throw new AdminAuthError('Invalid administrator email or password.', 401);
+    }
+    if (user.status !== 'ACTIVE') {
+      throw new AdminAuthError('This administrator account is currently restricted.', 403);
+    }
+    if (!user.adminRole || user.adminRole === 'NONE') {
+      throw new AdminAuthError(
+        'This account does not have administrator permissions. Sign in through the standard Looma Pay login.',
+        403
+      );
+    }
+
+    const token = this.createSessionForUser(user.id);
+    this.activeUserId = user.id;
+
+    this.recordAudit({
+      actorId: user.id,
+      actorName: user.fullName,
+      actorRole: user.adminRole,
+      action: 'LOOMA_ADMIN_SIGN_IN',
+      resourceType: 'AUTH_SESSION',
+      resourceId: user.loomaAuthId,
+      details: { email: user.email, adminRole: user.adminRole },
+    });
+
+    return { user, token };
+  }
+
+  public bootstrapInitialAdminAccount(params: {
+    fullName: string;
+    email: string;
+    password: string;
+    phone?: string;
+    countryCode?: string;
+  }): { user: PayUser; token: string } {
+    if (this.hasConfiguredAdminAccount()) {
+      throw new AdminAuthError(
+        'An administrator account has already been configured. Please sign in.',
+        409
+      );
+    }
+
+    const fullName = (params.fullName || '').trim();
+    const email = (params.email || '').trim().toLowerCase();
+    const password = params.password || '';
+    const phone = (params.phone || '').trim();
+    const rawCountryCode =
+      typeof params.countryCode === 'string' ? params.countryCode.trim().toUpperCase() : '';
+
+    if (rawCountryCode && !/^[A-Z]{2}$/.test(rawCountryCode)) {
+      throw new AdminAuthError('Country code must be a valid 2-letter ISO code.', 400);
+    }
+    if (fullName.length < 2) {
+      throw new AdminAuthError('Please enter your full name.', 400);
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      throw new AdminAuthError('Please enter a valid administrator email address.', 400);
+    }
+    if (password.length < 10) {
+      throw new AdminAuthError('Administrator password must be at least 10 characters.', 400);
+    }
+
+    const existing = Array.from(this.users.values()).find((u) => u.email.toLowerCase() === email);
+    if (existing) {
+      throw new AdminAuthError(
+        'An account with this email already exists. Use a dedicated administrator email address.',
+        409
+      );
+    }
+
+    const userId = `usr_admin_${crypto.randomBytes(5).toString('hex')}`;
+    const now = new Date().toISOString();
+    const countryCode = rawCountryCode || 'US';
+
+    const adminUser: PayUser = {
+      id: userId,
+      loomaAuthId: `looma_oidc_${crypto.randomBytes(6).toString('hex')}`,
+      email,
+      fullName,
+      phone,
+      countryCode,
+      accountType: 'BUSINESS',
+      mfaEnabled: true,
+      passkeyRegistered: false,
+      socialVerifiedBadge: false,
+      adminRole: 'SUPER_AUDITOR',
+      status: 'ACTIVE',
+      createdAt: now,
+    };
+
+    this.users.set(userId, adminUser);
+    this.passwordHashes.set(userId, this.hashPassword(password));
+    this.profiles.set(userId, {
+      id: `fp_${userId}`,
+      userId,
+      kycTier: 'TIER_2',
+      kycStatus: 'APPROVED',
+      riskRating: 'LOW',
+      pepStatus: false,
+      sanctionsClear: true,
+      defaultCurrency: 'USD',
+      jurisdiction: countryCode,
+      updatedAt: now,
+    });
+
+    const token = this.createSessionForUser(userId);
+    this.activeUserId = userId;
+
+    this.recordAudit({
+      actorId: userId,
+      actorName: fullName,
+      actorRole: adminUser.adminRole,
+      action: 'LOOMA_ADMIN_BOOTSTRAPPED',
+      resourceType: 'USER',
+      resourceId: userId,
+      details: { email, adminRole: adminUser.adminRole },
+    });
+
+    return { user: adminUser, token };
   }
 
   public findBusinessByOwnerUserId(userId: string): BusinessProfile | undefined {
@@ -6424,6 +6643,9 @@ export class LoomaPayPlatformService {
     looma_business_id: string;
     business_name: string;
     default_currency: CurrencyCode;
+    custom_logo_url: string | null;
+    checkout_icon: string;
+    checkout_accent_color: string;
     scope: string;
     connected_at: string;
     livemode: false;
@@ -6437,6 +6659,9 @@ export class LoomaPayPlatformService {
       kyb_status: string;
       charges_enabled: boolean;
       payouts_enabled: boolean;
+      custom_logo_url: string | null;
+      checkout_icon: string;
+      checkout_accent_color: string;
     };
   } {
     const grantType = String(params.grantType || 'authorization_code').trim();
@@ -6554,6 +6779,9 @@ export class LoomaPayPlatformService {
       looma_business_id: biz.id,
       business_name: biz.displayName,
       default_currency: biz.defaultCurrency,
+      custom_logo_url: biz.customLogoUrl || null,
+      checkout_icon: biz.checkoutIcon || 'initials',
+      checkout_accent_color: biz.checkoutAccentColor || 'slate',
       scope: authCode.scopes.join(' '),
       connected_at: connection.connectedAt,
       livemode: false,
@@ -6567,6 +6795,9 @@ export class LoomaPayPlatformService {
         kyb_status: biz.kybStatus,
         charges_enabled: true,
         payouts_enabled: true,
+        custom_logo_url: biz.customLogoUrl || null,
+        checkout_icon: biz.checkoutIcon || 'initials',
+        checkout_accent_color: biz.checkoutAccentColor || 'slate',
       },
     };
   }
@@ -6698,6 +6929,7 @@ export class LoomaPayPlatformService {
       looma_merchant_id: formatConnectMerchantId(biz.id),
       business_id: biz.id,
       display_name: biz.displayName,
+      checkout_brand_name: biz.checkoutBrandName || biz.displayName,
       legal_entity_name: biz.legalEntityName,
       country: biz.countryCode,
       default_currency: biz.defaultCurrency,
@@ -6706,6 +6938,9 @@ export class LoomaPayPlatformService {
       charges_enabled: biz.status === 'ACTIVE',
       payouts_enabled: biz.payoutDestinationVerified && biz.status === 'ACTIVE',
       supported_payment_methods: biz.supportedPaymentMethods || [...ALL_CHECKOUT_PAYMENT_RAILS],
+      custom_logo_url: biz.customLogoUrl || null,
+      checkout_icon: biz.checkoutIcon || 'initials',
+      checkout_accent_color: biz.checkoutAccentColor || 'slate',
       ...(scopes ? { granted_scopes: scopes } : {}),
       livemode: false,
     };
@@ -7321,12 +7556,13 @@ export class LoomaPayPlatformService {
     idDocumentNumber: string;
     tinNumber?: string;
   }): KycCaseRecord {
-    const { user } = this.getCurrentUser();
+    const validationError = validateKycSubmission(params);
+    if (validationError) {
+      throw new Error(validationError);
+    }
+    const { user, financialProfile } = this.getCurrentUser();
     const id = `kyc_${crypto.randomBytes(5).toString('hex')}`;
-    const masked =
-      params.idDocumentNumber.length > 6
-        ? `${params.idDocumentNumber.slice(0, 4)}****${params.idDocumentNumber.slice(-2)}`
-        : 'GHA-****-9';
+    const masked = maskDocumentIdentifier(params.idDocumentNumber);
 
     const record: KycCaseRecord = {
       id,
@@ -7335,13 +7571,18 @@ export class LoomaPayPlatformService {
       userEmail: user.email,
       requestedTier: params.requestedTier,
       status: 'IN_REVIEW',
-      idDocumentType: params.idDocumentType,
+      idDocumentType: params.idDocumentType.trim(),
       idDocumentNumberMasked: masked,
-      tinNumber: params.tinNumber,
+      tinNumber: params.tinNumber?.trim() || undefined,
       socialBadgePresent: user.socialVerifiedBadge,
       submittedAt: new Date().toISOString(),
     };
     this.kycCases.set(id, record);
+
+    if (financialProfile.kycStatus !== 'APPROVED') {
+      financialProfile.kycStatus = 'PENDING_REVIEW';
+      financialProfile.updatedAt = record.submittedAt;
+    }
 
     this.recordAudit({
       actorId: user.id,
@@ -7350,7 +7591,7 @@ export class LoomaPayPlatformService {
       action: 'KYC_VERIFICATION_SUBMITTED',
       resourceType: 'KYC_CASE',
       resourceId: id,
-      details: { requestedTier: params.requestedTier, documentType: params.idDocumentType },
+      details: { requestedTier: params.requestedTier, documentType: record.idDocumentType },
     });
 
     return record;
@@ -7376,10 +7617,15 @@ export class LoomaPayPlatformService {
     kycCase.decidedAt = new Date().toISOString();
 
     const profile = this.profiles.get(kycCase.userId);
-    if (profile && params.decision === 'APPROVED') {
-      profile.kycStatus = 'APPROVED';
-      profile.kycTier = kycCase.requestedTier;
-      profile.updatedAt = kycCase.decidedAt;
+    if (profile) {
+      if (params.decision === 'APPROVED') {
+        profile.kycStatus = 'APPROVED';
+        profile.kycTier = kycCase.requestedTier;
+        profile.updatedAt = kycCase.decidedAt;
+      } else if (profile.kycStatus !== 'APPROVED') {
+        profile.kycStatus = 'REJECTED';
+        profile.updatedAt = kycCase.decidedAt;
+      }
     }
 
     this.recordAudit({
@@ -7399,6 +7645,119 @@ export class LoomaPayPlatformService {
     });
 
     return kycCase;
+  }
+
+  public submitKybCase(params: KybSubmissionInput & { businessId?: string }): KybCaseRecord {
+    const validationError = validateKybSubmission(params);
+    if (validationError) {
+      throw new Error(validationError);
+    }
+    const { user } = this.getCurrentUser();
+    const userBusinesses = Array.from(this.businesses.values()).filter(
+      (b) => b.ownerUserId === user.id || b.members.some((m) => m.userId === user.id)
+    );
+    const business = params.businessId
+      ? userBusinesses.find((b) => b.id === params.businessId)
+      : userBusinesses[0];
+
+    if (!business) {
+      throw new Error('No business profile found for this account.');
+    }
+
+    const id = `kyb_${crypto.randomBytes(5).toString('hex')}`;
+    const now = new Date().toISOString();
+    const record: KybCaseRecord = {
+      id,
+      businessId: business.id,
+      userId: user.id,
+      submittedByName: user.fullName,
+      submittedByEmail: user.email,
+      legalName: params.legalName.trim(),
+      registrationNumber: params.registrationNumber.trim(),
+      taxId: params.taxId.trim(),
+      entityType: params.entityType.trim(),
+      countryCode: params.countryCode.trim().toUpperCase(),
+      registeredAddress: params.registeredAddress.trim(),
+      beneficialOwnerName: params.beneficialOwnerName.trim(),
+      beneficialOwnerOwnershipPct: Math.round(Number(params.beneficialOwnerOwnershipPct)),
+      beneficialOwnerIdMasked: maskDocumentIdentifier(params.beneficialOwnerIdNumber),
+      incorporationDocumentRef: params.incorporationDocumentRef?.trim() || undefined,
+      websiteUrl: params.websiteUrl?.trim() || undefined,
+      status: 'IN_REVIEW',
+      submittedAt: now,
+    };
+
+    this.kybCases.set(id, record);
+    business.legalEntityName = record.legalName;
+    business.registrationNumber = record.registrationNumber;
+    business.tin = record.taxId;
+    business.kybStatus = 'PENDING';
+
+    this.recordAudit({
+      actorId: user.id,
+      actorName: user.fullName,
+      actorRole: 'BUSINESS_OWNER',
+      action: 'KYB_VERIFICATION_SUBMITTED',
+      resourceType: 'KYB_CASE',
+      resourceId: id,
+      details: {
+        businessId: business.id,
+        legalName: record.legalName,
+        registrationNumber: record.registrationNumber,
+        entityType: record.entityType,
+      },
+    });
+
+    return record;
+  }
+
+  public reviewKybCase(params: {
+    caseId: string;
+    decision: 'APPROVED' | 'REJECTED';
+    notes: string;
+  }): KybCaseRecord {
+    const { user } = this.getCurrentUser();
+    if (!hasAdminPermission(user.adminRole, 'admin:review_kyc') && user.adminRole !== 'ADMIN_FINANCE') {
+      throw new Error(
+        `RBAC Policy Denial: Active identity ${user.fullName} (Admin Role: ${user.adminRole}) lacks 'admin:review_kyc' compliance review authority.`
+      );
+    }
+
+    const kybCase = this.kybCases.get(params.caseId);
+    if (!kybCase) throw new Error('KYB case not found.');
+
+    const now = new Date().toISOString();
+    kybCase.status = params.decision;
+    kybCase.reviewerNotes = params.notes;
+    kybCase.decidedAt = now;
+
+    const business = this.businesses.get(kybCase.businessId);
+    if (business) {
+      business.kybStatus = params.decision;
+    }
+
+    this.recordAudit({
+      actorId: user.id,
+      actorName: user.fullName,
+      actorRole: user.adminRole,
+      action: `KYB_CASE_${params.decision}`,
+      resourceType: 'KYB_CASE',
+      resourceId: kybCase.id,
+      details: {
+        businessId: kybCase.businessId,
+        legalName: kybCase.legalName,
+        notes: params.notes,
+      },
+    });
+
+    this.emitWebhookEvent(params.decision === 'APPROVED' ? 'kyb.approved' : 'kyb.rejected', {
+      kyb_case_id: kybCase.id,
+      business_id: kybCase.businessId,
+      legal_name: kybCase.legalName,
+      status: params.decision,
+    });
+
+    return kybCase;
   }
 
   // ============================================================================
@@ -8250,10 +8609,7 @@ export class LoomaPayPlatformService {
       },
     };
     const payloadJson = JSON.stringify(payload);
-    const secret =
-      this.webhookSecrets.get(ep.id) ||
-      process.env.WEBHOOK_SIGNING_SECRET ||
-      'whsec_looma_sandbox_signing_secret_key';
+    const secret = this.resolveWebhookSigningSecret(ep.id);
     const signature = signWebhookPayload({
       payloadJson,
       secret,
@@ -8316,6 +8672,70 @@ export class LoomaPayPlatformService {
     return alert;
   }
 
+  public createRiskAlert(params: {
+    subjectType: 'USER' | 'BUSINESS' | 'TRANSACTION';
+    subjectId: string;
+    ruleCode: string;
+    severity: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+    summary: string;
+  }): RiskAlertRecord {
+    const { user } = this.getCurrentUser();
+    if (user.adminRole === 'NONE' || !hasAdminPermission(user.adminRole, 'admin:manage_risk_cases')) {
+      throw new Error(
+        `RBAC Policy Denial: ${user.fullName} lacks 'admin:manage_risk_cases' permission.`
+      );
+    }
+    const ruleCode = params.ruleCode.trim().toUpperCase();
+    const summary = params.summary.trim();
+    const subjectId = params.subjectId.trim();
+    if (ruleCode.length < 3) throw new Error('Risk rule code must be at least 3 characters.');
+    if (summary.length < 6) throw new Error('Risk summary must be at least 6 characters.');
+    if (!subjectId) throw new Error('Subject ID is required.');
+
+    let subjectLabel = subjectId;
+    if (params.subjectType === 'USER') {
+      const targetUser = this.users.get(subjectId);
+      if (targetUser) subjectLabel = `${targetUser.fullName} (${targetUser.email})`;
+    } else if (params.subjectType === 'BUSINESS') {
+      const targetBiz = this.businesses.get(subjectId);
+      if (targetBiz) subjectLabel = `${targetBiz.legalEntityName} (${targetBiz.registrationNumber})`;
+    } else if (params.subjectType === 'TRANSACTION') {
+      const targetTx = this.transactions.get(subjectId);
+      if (targetTx) subjectLabel = `${targetTx.reference} (${targetTx.formattedAmount})`;
+    }
+
+    const id = `rsk_${crypto.randomBytes(5).toString('hex')}`;
+    const alert: RiskAlertRecord = {
+      id,
+      subjectType: params.subjectType,
+      subjectId,
+      subjectLabel,
+      ruleCode,
+      severity: params.severity,
+      status: 'OPEN',
+      summary,
+      createdAt: new Date().toISOString(),
+    };
+    this.riskAlerts.set(id, alert);
+
+    this.recordAudit({
+      actorId: user.id,
+      actorName: user.fullName,
+      actorRole: user.adminRole,
+      action: 'RISK_ALERT_CREATED',
+      resourceType: 'RISK_ALERT',
+      resourceId: id,
+      details: {
+        subjectType: params.subjectType,
+        subjectId,
+        ruleCode,
+        severity: params.severity,
+      },
+    });
+
+    return alert;
+  }
+
   public updateAccountStatus(
     accountId: string,
     status: AccountState
@@ -8341,6 +8761,258 @@ export class LoomaPayPlatformService {
     });
 
     return this.enrichAccount(acc);
+  }
+
+  public updateUserAdminRole(targetUserId: string, newAdminRole: AdminRole): PayUser {
+    const { user: actor } = this.getCurrentUser();
+    if (actor.adminRole === 'NONE') {
+      throw new Error(`RBAC Policy Denial: ${actor.fullName} lacks administrative access.`);
+    }
+    const validRoles: AdminRole[] = [
+      'NONE',
+      'STAFF',
+      'ADMIN_OPS',
+      'ADMIN_FINANCE',
+      'ADMIN_COMPLIANCE',
+      'SUPER_AUDITOR',
+    ];
+    if (!validRoles.includes(newAdminRole)) {
+      throw new Error(`Invalid admin role '${newAdminRole}'.`);
+    }
+    const target = this.users.get(targetUserId);
+    if (!target) throw new Error('User not found.');
+    if (target.id === actor.id && newAdminRole === 'NONE') {
+      throw new Error('You cannot revoke your own administrative role while signed in.');
+    }
+    if ((newAdminRole === 'SUPER_AUDITOR' || target.adminRole === 'SUPER_AUDITOR') && actor.adminRole !== 'SUPER_AUDITOR') {
+      throw new Error('Only a Super Auditor may assign or modify Super Auditor privileges.');
+    }
+    const previousRole = target.adminRole;
+    target.adminRole = newAdminRole;
+
+    this.recordAudit({
+      actorId: actor.id,
+      actorName: actor.fullName,
+      actorRole: actor.adminRole,
+      action: 'ADMIN_USER_ROLE_UPDATED',
+      resourceType: 'USER',
+      resourceId: target.id,
+      details: { email: target.email, previousRole, newRole: newAdminRole },
+    });
+
+    return target;
+  }
+
+  public updateUserStatus(
+    targetUserId: string,
+    status: 'ACTIVE' | 'RESTRICTED' | 'SUSPENDED'
+  ): PayUser {
+    const { user: actor } = this.getCurrentUser();
+    if (actor.adminRole === 'NONE') {
+      throw new Error(`RBAC Policy Denial: ${actor.fullName} lacks administrative access.`);
+    }
+    if (!['ACTIVE', 'RESTRICTED', 'SUSPENDED'].includes(status)) {
+      throw new Error(`Invalid user status '${status}'.`);
+    }
+    const target = this.users.get(targetUserId);
+    if (!target) throw new Error('User not found.');
+    if (target.id === actor.id && status !== 'ACTIVE') {
+      throw new Error('You cannot restrict or suspend your own active administrator account.');
+    }
+    const previousStatus = target.status;
+    target.status = status;
+
+    this.recordAudit({
+      actorId: actor.id,
+      actorName: actor.fullName,
+      actorRole: actor.adminRole,
+      action: 'ADMIN_USER_STATUS_UPDATED',
+      resourceType: 'USER',
+      resourceId: target.id,
+      details: { email: target.email, previousStatus, newStatus: status },
+    });
+
+    return target;
+  }
+
+  public updateBusinessAdminStatus(
+    businessId: string,
+    params: {
+      status?: 'ACTIVE' | 'RESTRICTED' | 'SUSPENDED';
+      payoutDestinationVerified?: boolean;
+    }
+  ): BusinessProfile {
+    const { user: actor } = this.getCurrentUser();
+    if (actor.adminRole === 'NONE') {
+      throw new Error(`RBAC Policy Denial: ${actor.fullName} lacks administrative access.`);
+    }
+    const biz = this.businesses.get(businessId);
+    if (!biz) throw new Error('Business merchant not found.');
+    const changes: Record<string, unknown> = {};
+    if (params.status !== undefined) {
+      if (!['ACTIVE', 'RESTRICTED', 'SUSPENDED'].includes(params.status)) {
+        throw new Error(`Invalid merchant status '${params.status}'.`);
+      }
+      changes.previousStatus = biz.status;
+      changes.newStatus = params.status;
+      biz.status = params.status;
+    }
+    if (params.payoutDestinationVerified !== undefined) {
+      changes.previousPayoutDestinationVerified = biz.payoutDestinationVerified;
+      changes.newPayoutDestinationVerified = Boolean(params.payoutDestinationVerified);
+      biz.payoutDestinationVerified = Boolean(params.payoutDestinationVerified);
+    }
+    if (Object.keys(changes).length === 0) {
+      throw new Error('Provide status or payoutDestinationVerified to update.');
+    }
+
+    this.recordAudit({
+      actorId: actor.id,
+      actorName: actor.fullName,
+      actorRole: actor.adminRole,
+      action: 'ADMIN_MERCHANT_UPDATED',
+      resourceType: 'BUSINESS',
+      resourceId: biz.id,
+      details: { legalEntityName: biz.legalEntityName, ...changes },
+    });
+
+    return biz;
+  }
+
+  public adminDecidePayout(
+    payoutId: string,
+    decision: 'APPROVE' | 'REJECT',
+    reason?: string
+  ): PayoutRecord {
+    const { user: actor } = this.getCurrentUser();
+    if (actor.adminRole === 'NONE' || !hasAdminPermission(actor.adminRole, 'admin:reconcile_settlement')) {
+      throw new Error(
+        `RBAC Policy Denial: ${actor.fullName} lacks 'admin:reconcile_settlement' authority.`
+      );
+    }
+    const payout = this.payouts.get(payoutId);
+    if (!payout) throw new Error(`Payout not found: ${payoutId}`);
+    if (payout.status !== 'PENDING_APPROVAL') {
+      throw new Error(`Payout ${payout.id} cannot be decided because its status is ${payout.status}.`);
+    }
+    const sourceAcc = this.accounts.get(payout.sourceAccountId);
+    if (!sourceAcc) {
+      throw new Error(`Source account '${payout.sourceAccountId}' not found for payout '${payout.id}'.`);
+    }
+    const amountMinor = BigInt(payout.amountMinor);
+    this.ledger.releaseHold(sourceAcc.ledgerAccountId, amountMinor);
+
+    if (decision === 'APPROVE') {
+      payout.approvalStatus = 'APPROVED';
+      payout.approvedBy = `${actor.fullName} (${formatAdminRoleLabel(actor.adminRole)})`;
+      const settled = this.settleApprovedPayoutInternal(payout, true);
+      this.recordAudit({
+        actorId: actor.id,
+        actorName: actor.fullName,
+        actorRole: actor.adminRole,
+        action: 'ADMIN_PAYOUT_APPROVED_AND_SETTLED',
+        resourceType: 'PAYOUT',
+        resourceId: payout.id,
+        details: {
+          amountMinor: payout.amountMinor,
+          currency: payout.currency,
+          transactionId: settled.transactionId,
+        },
+      });
+      return settled;
+    }
+
+    const rejectReason = (reason || 'Rejected during administrative settlement review').trim();
+    payout.approvalStatus = 'REJECTED';
+    payout.status = 'CANCELLED';
+    payout.approvedBy = `Rejected by ${actor.fullName}: ${rejectReason}`;
+    this.recordAudit({
+      actorId: actor.id,
+      actorName: actor.fullName,
+      actorRole: actor.adminRole,
+      action: 'ADMIN_PAYOUT_REJECTED',
+      resourceType: 'PAYOUT',
+      resourceId: payout.id,
+      details: {
+        amountMinor: payout.amountMinor,
+        currency: payout.currency,
+        reason: rejectReason,
+      },
+    });
+    return payout;
+  }
+
+  public updateMarketConfig(
+    countryCode: string,
+    params: {
+      launchStatus?: CountryMarketConfig['launchStatus'];
+      singleTxLimitMinor?: string;
+      dailyLimitMinor?: string;
+    }
+  ): Omit<CountryMarketConfig, 'singleTxLimitMinor' | 'dailyLimitMinor'> & {
+    singleTxLimitMinor: string;
+    dailyLimitMinor: string;
+  } {
+    const { user: actor } = this.getCurrentUser();
+    if (actor.adminRole === 'NONE') {
+      throw new Error(`RBAC Policy Denial: ${actor.fullName} lacks administrative access.`);
+    }
+    const normalizedCode = countryCode.trim().toUpperCase();
+    const base = COUNTRY_REGISTRY[normalizedCode];
+    if (!base) {
+      throw new Error(`Country code '${normalizedCode}' is not registered in the Market Registry.`);
+    }
+    const prev = this.marketOverrides.get(normalizedCode) || {};
+    const nextLaunchStatus = params.launchStatus ?? prev.launchStatus ?? base.launchStatus;
+    if (!['ACTIVE_LAUNCH_MARKET', 'CORRIDOR_BETA', 'UNSUPPORTED_DISABLED'].includes(nextLaunchStatus)) {
+      throw new Error(`Invalid launch status '${nextLaunchStatus}'.`);
+    }
+
+    let singleMinor = prev.singleTxLimitMinor ?? base.singleTxLimitMinor.toString();
+    let dailyMinor = prev.dailyLimitMinor ?? base.dailyLimitMinor.toString();
+    if (params.singleTxLimitMinor !== undefined) {
+      if (!/^\d+$/.test(String(params.singleTxLimitMinor))) {
+        throw new Error('singleTxLimitMinor must be a non-negative integer string.');
+      }
+      singleMinor = String(params.singleTxLimitMinor);
+    }
+    if (params.dailyLimitMinor !== undefined) {
+      if (!/^\d+$/.test(String(params.dailyLimitMinor))) {
+        throw new Error('dailyLimitMinor must be a non-negative integer string.');
+      }
+      dailyMinor = String(params.dailyLimitMinor);
+    }
+    if (BigInt(dailyMinor) > 0n && BigInt(singleMinor) > BigInt(dailyMinor)) {
+      throw new Error('Single transaction limit cannot exceed the daily transaction limit.');
+    }
+
+    this.marketOverrides.set(normalizedCode, {
+      launchStatus: nextLaunchStatus,
+      singleTxLimitMinor: singleMinor,
+      dailyLimitMinor: dailyMinor,
+    });
+
+    this.recordAudit({
+      actorId: actor.id,
+      actorName: actor.fullName,
+      actorRole: actor.adminRole,
+      action: 'MARKET_CONFIG_UPDATED',
+      resourceType: 'MARKET',
+      resourceId: normalizedCode,
+      details: {
+        countryName: base.countryName,
+        launchStatus: nextLaunchStatus,
+        singleTxLimitMinor: singleMinor,
+        dailyLimitMinor: dailyMinor,
+      },
+    });
+
+    return {
+      ...base,
+      launchStatus: nextLaunchStatus,
+      singleTxLimitMinor: singleMinor,
+      dailyLimitMinor: dailyMinor,
+    };
   }
 
   public updatePersonalPreferences(params: {
@@ -8388,6 +9060,7 @@ export class LoomaPayPlatformService {
     poweredByLabel?: string | null;
     contactPhone?: string | null;
     contactEmail?: string | null;
+    billingAddress?: string | null;
     defaultSuccessUrl?: string | null;
     defaultCancelUrl?: string | null;
     defaultExpiresInMinutes?: number;
@@ -8478,6 +9151,12 @@ export class LoomaPayPlatformService {
     }
     if (params.contactEmail !== undefined) {
       biz.contactEmail = sanitizeContactEmail(params.contactEmail);
+    }
+    if (params.billingAddress !== undefined) {
+      biz.billingAddress =
+        params.billingAddress === null
+          ? undefined
+          : params.billingAddress.trim().slice(0, 240) || undefined;
     }
     if (params.defaultSuccessUrl !== undefined) {
       biz.defaultSuccessUrl =
@@ -8616,28 +9295,6 @@ export class LoomaPayPlatformService {
         currencies: ['GHS', 'USD'],
         capabilities: ['COLLECTIONS', 'PAYOUTS', 'REFUNDS', 'WEBHOOKS'],
         implementationStatus: 'IMPLEMENTED_AND_TESTED_SIMULATED',
-        liveMoneyEnabled: false,
-        settlementAccountCode: '1100-PARTNER-CLEARING-GHS',
-      },
-      {
-        code: 'PAYSTACK_GH',
-        displayName: 'Paystack Ghana (Mobile Money & Cards Adapter)',
-        category: 'CARD_PROCESSOR',
-        countries: ['GH'],
-        currencies: ['GHS', 'USD'],
-        capabilities: ['COLLECTIONS', 'PAYOUTS', 'REFUNDS', 'WEBHOOKS'],
-        implementationStatus: 'WAITING_EXTERNAL_PARTNER_INTEGRATION',
-        liveMoneyEnabled: false,
-        settlementAccountCode: '1100-PARTNER-CLEARING-GHS',
-      },
-      {
-        code: 'FLUTTERWAVE_GH',
-        displayName: 'Flutterwave Ghana Collections & Disbursements',
-        category: 'MOBILE_MONEY',
-        countries: ['GH'],
-        currencies: ['GHS', 'USD'],
-        capabilities: ['COLLECTIONS', 'PAYOUTS', 'WEBHOOKS'],
-        implementationStatus: 'WAITING_EXTERNAL_PARTNER_INTEGRATION',
         liveMoneyEnabled: false,
         settlementAccountCode: '1100-PARTNER-CLEARING-GHS',
       },
@@ -8866,17 +9523,26 @@ export class LoomaPayPlatformService {
       kycCases: scopeForUser
         ? Array.from(this.kycCases.values()).filter((k) => k.userId === user.id)
         : Array.from(this.kycCases.values()),
+      kybCases: scopeForUser
+        ? user.accountType === 'BUSINESS' && activeBiz
+          ? Array.from(this.kybCases.values()).filter((k) => k.businessId === activeBiz.id)
+          : []
+        : Array.from(this.kybCases.values()),
       riskAlerts: scopeForUser ? [] : Array.from(this.riskAlerts.values()),
       auditLogs: scopeForUser ? [] : this.auditLogs,
       ledgerAccounts,
       journalEntries,
       ledgerIntegrity: this.ledger.verifyLedgerIntegrity(),
       providers: this.getProviderCapabilities(),
-      countries: Object.values(COUNTRY_REGISTRY).map((c) => ({
-        ...c,
-        singleTxLimitMinor: c.singleTxLimitMinor.toString(),
-        dailyLimitMinor: c.dailyLimitMinor.toString(),
-      })),
+      countries: Object.values(COUNTRY_REGISTRY).map((c) => {
+        const override = this.marketOverrides.get(c.countryCode);
+        return {
+          ...c,
+          launchStatus: override?.launchStatus ?? c.launchStatus,
+          singleTxLimitMinor: override?.singleTxLimitMinor ?? c.singleTxLimitMinor.toString(),
+          dailyLimitMinor: override?.dailyLimitMinor ?? c.dailyLimitMinor.toString(),
+        };
+      }),
       oauthClients: scopeForUser
         ? user.accountType === 'BUSINESS' && activeBiz
           ? Array.from(this.oauthClients.values()).filter(
@@ -8892,7 +9558,409 @@ export class LoomaPayPlatformService {
     };
   }
 
+  /**
+   * Marks a payment intent as PROCESSING or REQUIRES_ACTION while waiting for a verified
+   * asynchronous provider webhook or authoritative provider status confirmation.
+   * Never credits merchant balances in this state.
+   */
+  public markPaymentIntentPendingProvider(params: {
+    paymentIntentId: string;
+    providerId: string;
+    providerTransactionId?: string | null;
+    providerRawStatus?: string;
+    checkoutUrl?: string | null;
+    paymentMethod?: string;
+    customerAmountMinor?: bigint;
+    customerName?: string;
+    customerEmail?: string;
+    customerPhone?: string;
+    evidence?: Record<string, unknown>;
+  }): PaymentIntentRecord {
+    const intent = this.paymentIntents.get(params.paymentIntentId);
+    if (!intent) {
+      throw new Error(`Payment intent '${params.paymentIntentId}' not found.`);
+    }
+    if (intent.status === 'SUCCEEDED' || intent.status === 'CANCELLED' || intent.status === 'REVERSED') {
+      throw new Error(`Payment intent '${intent.id}' cannot move to pending from status '${intent.status}'.`);
+    }
+    if (params.customerAmountMinor !== undefined && intent.checkoutMode !== 'FIXED_AMOUNT') {
+      intent.amountMinor = params.customerAmountMinor.toString();
+      intent.formattedAmount = formatMoney({
+        amountMinor: params.customerAmountMinor,
+        currency: intent.currency,
+      });
+    }
+    intent.status = params.checkoutUrl ? 'REQUIRES_ACTION' : 'PROCESSING';
+    intent.isSimulated = false;
+    intent.providerId = params.providerId;
+    intent.selectedProvider = params.providerId;
+    if (params.paymentMethod) intent.paymentMethod = params.paymentMethod;
+    if (params.providerTransactionId) intent.providerTransactionId = params.providerTransactionId;
+    if (params.customerName) intent.customerName = params.customerName;
+    if (params.customerEmail) intent.customerEmail = params.customerEmail;
+    if (params.customerPhone) intent.customerPhone = params.customerPhone;
+    const evidenceEntry: Record<string, unknown> = {
+      recordedAt: new Date().toISOString(),
+      providerId: params.providerId,
+      providerTransactionId: params.providerTransactionId || null,
+      rawStatus: params.providerRawStatus || 'pending',
+      checkoutUrl: params.checkoutUrl || null,
+      ...(params.evidence || {}),
+    };
+    intent.providerEvidence = [...(intent.providerEvidence || []), evidenceEntry];
+
+    this.emitWebhookEvent('payment.processing', {
+      paymentIntentId: intent.id,
+      providerId: params.providerId,
+      providerTransactionId: params.providerTransactionId || null,
+      status: intent.status,
+      amountMinor: intent.amountMinor,
+      currency: intent.currency,
+    }, intent.merchantBusinessId);
+    return intent;
+  }
+
+  /**
+   * Authorizes a payment intent (places a hold without final capture) for two-step authorize/capture flows.
+   */
+  public authorizePaymentIntent(params: {
+    paymentIntentId: string;
+    paymentMethod: string;
+    payerIdentifier: string;
+    providerId?: string;
+    providerTransactionId?: string;
+  }): PaymentIntentRecord {
+    const intent = this.paymentIntents.get(params.paymentIntentId);
+    if (!intent) throw new Error(`Payment intent '${params.paymentIntentId}' not found.`);
+    if (intent.status !== 'CREATED' && intent.status !== 'REQUIRES_ACTION' && intent.status !== 'PROCESSING') {
+      throw new Error(`Payment intent '${intent.id}' cannot be authorized from status '${intent.status}'.`);
+    }
+    if (!intent.amountMinor || BigInt(intent.amountMinor) <= 0n) {
+      throw new Error('Authorization requires a positive payment amount.');
+    }
+    intent.status = 'AUTHORIZED';
+    intent.authorizedAt = new Date().toISOString();
+    intent.paymentMethod = params.paymentMethod;
+    if (params.providerId) intent.providerId = params.providerId;
+    if (params.providerTransactionId) intent.providerTransactionId = params.providerTransactionId;
+    intent.providerEvidence = [
+      ...(intent.providerEvidence || []),
+      {
+        recordedAt: intent.authorizedAt,
+        event: 'AUTHORIZED',
+        paymentMethod: params.paymentMethod,
+        payerIdentifier: `****${String(params.payerIdentifier || '').replace(/\D/g, '').slice(-4) || '0000'}`,
+      },
+    ];
+    this.emitWebhookEvent('payment.authorized', {
+      paymentIntentId: intent.id,
+      amountMinor: intent.amountMinor,
+      currency: intent.currency,
+      authorizedAt: intent.authorizedAt,
+    }, intent.merchantBusinessId);
+    return intent;
+  }
+
+  /**
+   * Captures a previously AUTHORIZED payment intent (full or partial capture <= authorized amount)
+   * and posts the double-entry settlement ledger entry.
+   */
+  public captureAuthorizedPaymentIntent(params: {
+    paymentIntentId: string;
+    captureAmountMinor?: bigint;
+  }): { intent: PaymentIntentRecord; transaction?: TransactionRecord } {
+    const intent = this.paymentIntents.get(params.paymentIntentId);
+    if (!intent) throw new Error(`Payment intent '${params.paymentIntentId}' not found.`);
+    if (intent.status !== 'AUTHORIZED') {
+      throw new Error(`Only AUTHORIZED payment intents can be captured (current status: '${intent.status}').`);
+    }
+    const authorizedMinor = BigInt(intent.amountMinor || '0');
+    const captureMinor = params.captureAmountMinor ?? authorizedMinor;
+    if (captureMinor <= 0n || captureMinor > authorizedMinor) {
+      throw new Error('Capture amount must be > 0 and <= authorized amount.');
+    }
+    intent.amountMinor = captureMinor.toString();
+    intent.formattedAmount = formatMoney({ amountMinor: captureMinor, currency: intent.currency });
+    intent.capturedMinor = captureMinor.toString();
+    // Temporarily transition to PROCESSING so confirmPaymentIntent posts the authoritative double-entry journal.
+    intent.status = 'PROCESSING';
+    const result = this.confirmPaymentIntent({
+      paymentIntentId: intent.id,
+      paymentMethod: (intent.paymentMethod || 'CARD_3DS') as
+        | 'CARD_3DS'
+        | 'LOOMA_WALLET'
+        | 'MTN_MOMO_GH'
+        | 'TELECEL_CASH_GH',
+      payerIdentifier: intent.providerTransactionId || intent.id,
+      customerName: intent.customerName || 'Authorized Customer',
+      customerEmail: intent.customerEmail,
+      customerPhone: intent.customerPhone,
+      simulateOutcome: 'SUCCEED',
+      useExternalClearing: true,
+    });
+    result.intent.capturedMinor = captureMinor.toString();
+    return result;
+  }
+
+  /**
+   * Voids an AUTHORIZED or CREATED/PROCESSING payment intent before capture.
+   */
+  public voidPaymentIntent(paymentIntentId: string, reason?: string): PaymentIntentRecord {
+    const intent = this.paymentIntents.get(paymentIntentId);
+    if (!intent) throw new Error(`Payment intent '${paymentIntentId}' not found.`);
+    if (intent.status === 'SUCCEEDED' || intent.status === 'REVERSED') {
+      throw new Error(`Settled payment intent '${intent.id}' cannot be voided; issue a refund instead.`);
+    }
+    intent.status = 'CANCELLED';
+    intent.providerEvidence = [
+      ...(intent.providerEvidence || []),
+      { recordedAt: new Date().toISOString(), event: 'VOIDED', reason: reason || 'Merchant voided authorization' },
+    ];
+    this.emitWebhookEvent('payment.cancelled', {
+      paymentIntentId: intent.id,
+      reason: reason || 'Voided',
+    }, intent.merchantBusinessId);
+    return intent;
+  }
+
+  /**
+   * Issues a full or partial refund against a SUCCEEDED payment intent, posting an exact
+   * balanced contra-entry in the double-entry ledger and preventing over-refunding.
+   */
+  public issuePartialOrFullRefund(params: {
+    paymentIntentId: string;
+    refundAmountMinor?: bigint;
+    reason: string;
+    actorId?: string;
+    ipAddress?: string;
+  }): {
+    intent: PaymentIntentRecord;
+    refundTransaction: TransactionRecord;
+    refundedMinor: string;
+    remainingRefundableMinor: string;
+  } {
+    const intent = this.paymentIntents.get(params.paymentIntentId);
+    if (!intent) throw new Error(`Payment intent '${params.paymentIntentId}' not found.`);
+    if (intent.status !== 'SUCCEEDED') {
+      throw new Error(`Refund requires a SUCCEEDED payment intent (current status: '${intent.status}').`);
+    }
+    const settledMinor = BigInt(intent.capturedMinor || intent.amountMinor || '0');
+    const alreadyRefunded = BigInt(intent.refundedMinor || '0');
+    const remaining = settledMinor - alreadyRefunded;
+    const requestedMinor = params.refundAmountMinor ?? remaining;
+    if (requestedMinor <= 0n) {
+      throw new Error('Refund amount must be strictly positive.');
+    }
+    if (requestedMinor > remaining) {
+      throw new Error(
+        `Refund amount (${requestedMinor.toString()}) exceeds remaining refundable balance (${remaining.toString()}).`
+      );
+    }
+
+    const merchantAccount = this.accounts.get(intent.merchantAccountId);
+    if (!merchantAccount) {
+      throw new Error('Merchant settlement account not found for refund.');
+    }
+    const clearingLedgerId = this.getSystemLedgerAccount('CLEARING_SIM', intent.currency);
+    const txId = crypto.randomUUID();
+    const entry = this.ledger.postJournalEntry({
+      transactionId: txId,
+      currency: intent.currency,
+      description: `Refund (${requestedMinor === settledMinor ? 'FULL' : 'PARTIAL'}) for ${intent.id}: ${params.reason}`,
+      lines: [
+        {
+          ledgerAccountId: merchantAccount.ledgerAccountId,
+          direction: 'DEBIT',
+          amountMinor: requestedMinor,
+          currency: intent.currency,
+          lineMemo: `Merchant refund debit for ${intent.id}`,
+        },
+        {
+          ledgerAccountId: clearingLedgerId,
+          direction: 'CREDIT',
+          amountMinor: requestedMinor,
+          currency: intent.currency,
+          lineMemo: `Customer refund clearing credit for ${intent.id}`,
+        },
+      ],
+    });
+
+    const newRefunded = alreadyRefunded + requestedMinor;
+    intent.refundedMinor = newRefunded.toString();
+    intent.refundedAt = new Date().toISOString();
+    intent.refundTransactionId = txId;
+    if (newRefunded === settledMinor) {
+      intent.status = 'REVERSED';
+    }
+
+    const nowIso = new Date().toISOString();
+    const formattedRefund = formatMoney({ amountMinor: requestedMinor, currency: intent.currency });
+    const refundTx: TransactionRecord = {
+      id: txId,
+      reference: `REF-${crypto.randomBytes(4).toString('hex').toUpperCase()}`,
+      idempotencyKey: `ref_${intent.id}_${txId}`,
+      transactionType: 'REFUND',
+      status: 'SUCCEEDED',
+      currency: intent.currency,
+      amountMinor: requestedMinor.toString(),
+      feeMinor: '0',
+      netAmountMinor: requestedMinor.toString(),
+      formattedAmount: formattedRefund,
+      formattedFee: formatMoney({ amountMinor: 0n, currency: intent.currency }),
+      formattedNet: formattedRefund,
+      sourceAccountId: merchantAccount.id,
+      sourceAccountLabel: merchantAccount.label,
+      destinationAccountLabel: intent.customerName || intent.customerEmail || 'Customer Refund',
+      authorizationStatus: 'AUTHORIZED',
+      ledgerPostingStatus: 'POSTED',
+      settlementStatus: intent.isSimulated ? 'SIMULATED_ONLY' : 'UNSETTLED',
+      reconciliationStatus: 'MATCHED',
+      journalEntryId: entry.id,
+      journalEntryNumber: entry.entryNumber,
+      isSimulated: intent.isSimulated,
+      description: `Refund for ${intent.orderReference || intent.id}: ${params.reason}`,
+      channel: 'MERCHANT_REFUND_API',
+      metadata: {
+        paymentIntentId: intent.id,
+        refundReason: params.reason,
+        refundScope: newRefunded === settledMinor ? 'FULL' : 'PARTIAL',
+      },
+      createdBy: params.actorId || this.activeUserId || 'system',
+      createdAt: nowIso,
+    };
+    this.transactions.set(refundTx.id, refundTx);
+
+    this.recordAudit({
+      actorId: params.actorId || this.activeUserId || 'system',
+      actorName: 'Refund Engine',
+      actorRole: 'BUSINESS_ADMIN',
+      action: newRefunded === settledMinor ? 'PAYMENT_REFUNDED_FULL' : 'PAYMENT_REFUNDED_PARTIAL',
+      resourceType: 'PAYMENT_INTENT',
+      resourceId: intent.id,
+      ipAddress: params.ipAddress,
+      details: {
+        refundTransactionId: refundTx.id,
+        refundedMinor: requestedMinor.toString(),
+        cumulativeRefundedMinor: newRefunded.toString(),
+        reason: params.reason,
+      },
+    });
+
+    this.emitWebhookEvent(
+      'refund.succeeded',
+      {
+        paymentIntentId: intent.id,
+        refundTransactionId: refundTx.id,
+        refundedMinor: requestedMinor.toString(),
+        cumulativeRefundedMinor: newRefunded.toString(),
+        fullyRefunded: newRefunded === settledMinor,
+        currency: intent.currency,
+      },
+      intent.merchantBusinessId
+    );
+
+    return {
+      intent,
+      refundTransaction: refundTx,
+      refundedMinor: requestedMinor.toString(),
+      remainingRefundableMinor: (settledMinor - newRefunded).toString(),
+    };
+  }
+
+  /**
+   * Records a verified inbound provider webhook event and enforces strict deduplication
+   * and replay-window protection. Returns `{ duplicate: true }` if already processed.
+   */
+  public recordInboundProviderWebhookEvent(params: {
+    providerId: string;
+    eventId: string;
+    referenceId?: string;
+    status: string;
+    eventTimestampMs?: number;
+    maxReplayAgeMs?: number;
+  }): { duplicate: boolean; key: string } {
+    const maxAgeMs = params.maxReplayAgeMs ?? 5 * 60 * 1000;
+    if (params.eventTimestampMs !== undefined) {
+      const skew = Math.abs(Date.now() - params.eventTimestampMs);
+      if (skew > maxAgeMs) {
+        throw new Error(
+          `Provider webhook timestamp outside allowed replay window (${Math.round(skew / 1000)}s > ${Math.round(maxAgeMs / 1000)}s).`
+        );
+      }
+    }
+    const key = `${params.providerId}:${params.eventId}`;
+    if (this.processedProviderEvents.has(key)) {
+      return { duplicate: true, key };
+    }
+    this.processedProviderEvents.set(key, {
+      providerId: params.providerId,
+      eventId: params.eventId,
+      referenceId: params.referenceId,
+      status: params.status,
+      receivedAt: new Date().toISOString(),
+    });
+    return { duplicate: false, key };
+  }
+
+  /**
+   * Replays a historical outbound webhook delivery by ID for developer debugging & retry recovery.
+   */
+  public replayWebhookDelivery(deliveryId: string, businessId?: string): WebhookDeliveryRecord {
+    const original = this.webhookDeliveries.find((d) => d.id === deliveryId);
+    if (!original) {
+      throw new Error(`Webhook delivery '${deliveryId}' not found.`);
+    }
+    const ep = this.webhookEndpoints.get(original.endpointId);
+    if (!ep) {
+      throw new Error(`Webhook endpoint '${original.endpointId}' no longer exists.`);
+    }
+    if (businessId && ep.businessId && ep.businessId !== businessId) {
+      throw new Error('Unauthorized webhook delivery replay request.');
+    }
+    const timestampHeader = Math.floor(Date.now() / 1000);
+    const payloadJson = JSON.stringify(original.payload);
+    const secret = this.resolveWebhookSigningSecret(ep.id);
+    const signature = signWebhookPayload({
+      payloadJson,
+      secret,
+      timestampSeconds: timestampHeader,
+    });
+    const rawBodySignature = signRawWebhookBodyHmacSha256(payloadJson, secret);
+
+    const replayed: WebhookDeliveryRecord = {
+      id: `whd_${crypto.randomBytes(6).toString('hex')}`,
+      endpointId: ep.id,
+      url: ep.url,
+      eventId: original.eventId,
+      eventType: original.eventType,
+      payload: original.payload,
+      hmacSignature: signature,
+      rawBodyHmacSha256: rawBodySignature,
+      timestampHeader,
+      httpStatus: 0,
+      deliveryStatus: 'RETRY_SCHEDULED',
+      outboundAttempted: false,
+      deliveredAt: new Date().toISOString(),
+    };
+    this.webhookDeliveries.unshift(replayed);
+    this.dispatchOutboundWebhook({
+      delivery: replayed,
+      payloadJson,
+      signatureHeader: signature,
+      rawBodySignature,
+      timestampHeader,
+      eventType: original.eventType,
+    });
+    return replayed;
+  }
+
   public exportState(): SerializedPlatformState {
+    const encryptedWebhookSecrets: [string, string][] = Array.from(this.webhookSecrets.entries()).map(
+      ([epId, secret]) => [
+        epId,
+        isEncryptedSecret(secret) ? secret : encryptSecret(secret, { aad: `webhook:${epId}` }),
+      ]
+    );
     return {
       schemaVersion: 1,
       activeUserId: this.activeUserId,
@@ -8916,7 +9984,7 @@ export class LoomaPayPlatformService {
       apiKeySecrets: Array.from(this.apiKeySecrets.entries()),
       products: Array.from(this.products.entries()),
       webhookEndpoints: Array.from(this.webhookEndpoints.entries()),
-      webhookSecrets: Array.from(this.webhookSecrets.entries()),
+      webhookSecrets: encryptedWebhookSecrets,
       webhookDeliveries: [...this.webhookDeliveries],
       oauthClients: Array.from(this.oauthClients.entries()),
       oauthAuthCodes: Array.from(this.oauthAuthCodes.entries()),
@@ -8925,9 +9993,12 @@ export class LoomaPayPlatformService {
       oauthAccessTokenIndex: Array.from(this.oauthAccessTokenIndex.entries()),
       oauthRefreshTokenIndex: Array.from(this.oauthRefreshTokenIndex.entries()),
       kycCases: Array.from(this.kycCases.entries()),
+      kybCases: Array.from(this.kybCases.entries()),
       riskAlerts: Array.from(this.riskAlerts.entries()),
       auditLogs: [...this.auditLogs],
       idempotencyStore: Array.from(this.idempotencyStore.entries()),
+      processedProviderEvents: Array.from(this.processedProviderEvents.entries()),
+      marketOverrides: Array.from(this.marketOverrides.entries()),
       systemLedgerAccounts: Array.from(this.systemLedgerAccounts.entries()),
       passwordHashes: Array.from(this.passwordHashes.entries()),
       sessions: Array.from(this.sessions.entries()),
@@ -8983,9 +10054,12 @@ export class LoomaPayPlatformService {
     this.oauthAccessTokenIndex = new Map(state.oauthAccessTokenIndex || []);
     this.oauthRefreshTokenIndex = new Map(state.oauthRefreshTokenIndex || []);
     this.kycCases = new Map(state.kycCases || []);
+    this.kybCases = new Map(state.kybCases || []);
     this.riskAlerts = new Map(state.riskAlerts || []);
     this.auditLogs = [...(state.auditLogs || [])];
     this.idempotencyStore = new Map(state.idempotencyStore || []);
+    this.processedProviderEvents = new Map(state.processedProviderEvents || []);
+    this.marketOverrides = new Map(state.marketOverrides || []);
     this.systemLedgerAccounts = new Map(state.systemLedgerAccounts || []);
     this.passwordHashes = new Map(state.passwordHashes || []);
     this.sessions = new Map(state.sessions || []);
@@ -9029,9 +10103,22 @@ export interface SerializedPlatformState {
   oauthAccessTokenIndex: [string, string][];
   oauthRefreshTokenIndex: [string, string][];
   kycCases: [string, KycCaseRecord][];
+  kybCases?: [string, KybCaseRecord][];
   riskAlerts: [string, RiskAlertRecord][];
   auditLogs: AuditLogRecord[];
   idempotencyStore: [string, { status: number; body: unknown }][];
+  processedProviderEvents?: [
+    string,
+    { providerId: string; eventId: string; referenceId?: string; status: string; receivedAt: string },
+  ][];
+  marketOverrides?: [
+    string,
+    {
+      launchStatus?: CountryMarketConfig['launchStatus'];
+      singleTxLimitMinor?: string;
+      dailyLimitMinor?: string;
+    },
+  ][];
   systemLedgerAccounts: [string, string][];
   passwordHashes: [string, string][];
   sessions: [string, { userId: string; createdAt: number }][];
